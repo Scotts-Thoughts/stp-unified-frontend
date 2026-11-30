@@ -234,9 +234,13 @@ All of this is in `src/renderer/main.ts`.
 3. **Module loads.**
    - `loadModule(manifest)` imports `games/genN/index.ts`.
    - The module's `prepare()` runs, and its stylesheet goes into `<style id="stp-gen-style">`, scoped under `.gen-N`.
-     Gens 2-5's `prepare()` reads their per-species style files (`data/style/*.json`, one lazy chunk each) through
-     `loadStyleFiles` (`core/persistence/styleFiles.ts`), all at once. Awaited one by one they were 2.5 s of a
-     2.9 s game load (docs/performance-followups.md, fifth pass).
+     Gens 2-6's `prepare()` reads their per-species style files (`data/style/*.json`) through `loadStyleFiles`
+     (`core/persistence/styleFiles.ts`). They are bundled into the generation's chunk (`import.meta.glob` with
+     `eager: true`): as one lazy chunk each, the 1,700-2,800 files per generation took gen4's load to ~2.5 s
+     (docs/performance-followups.md, eighth pass). Keep them eager.
+   - **A slow load is a missed trigger.** Everything an overlay does on a property's *change* misses a change that
+     happened before it mounted. gen4's and gen5's new-game flags turn on under a second after power-on and stay on, so
+     gens 4-6 also check for a new game under way once at mount (known-legacy-bugs #192). A new start trigger needs the same mount-time check.
    - The active module and user-state namespace are set, then `activate()` runs.
 4. **Overlay mounts.** `module.overlay` is mounted with a `game` prop: `{module, profile, game, properties, meta, setBits}`.
    - `properties` is the profile's **canonical view** (`buildCanonicalView`). Its leaves are the client's live
@@ -364,7 +368,7 @@ Every `games/genN/` has:
   gen4's `battleMovePower`; gen4 works out a battler's gender from its personality value
   (`battlerGender`), because the battle structure's gender is not mapped.
 
-**Damage calculator (all five generations, 2026-11-26).** In a battle the player's move list shows each move's damage
+**Damage calculator (gens 1-7: gens 1-5 2026-11-26, the 3DS overlay 2026-11-28).** In a battle the player's move list shows each move's damage
 to the enemy out (HP range, percent of its max HP, hits to KO) instead of power, accuracy and PP, and each enemy move
 in the enemy panel (trainer, wild, gen1's wild panel) shows its percent range and hits to KO against the player's
 Pokémon on a small line under its name. Out of a battle both look as before.
@@ -402,6 +406,14 @@ Pokémon on a small line under its name. Out of a battle both look as before.
   cells with `damageCell`; gen2 swaps in `movesetDamage` / `movesetDamagePercent` / `movesetKo` and ignores its old
   "damage ranges" setting in battle (that setting's own formula, `damage_calculation`, still drives it elsewhere). The
   enemy line is `core/overlay/enemyMoveCell.ts`; each `style.css` sets `.ePkmnMoveStyle.withDamage`'s height to its row.
+- **The 3DS overlay (gens 6-7)**: `games/gen6/damage.ts` reads `vm.solo` (the player's battle record in battle) and the
+  `vm.enemy_team` battle records (`readBattler`); the engine's gen is 7 when `module_id` is `gen7`. The 3DS mappers
+  have no types in the battle records (the Pokédex's are used), no weather, terrain or screens and no enemy status, so
+  the field is always plain there. Its move list and enemy cells are gen 5's (`damage_mode`, the table-cell enemy line),
+  which its sheet takes over with gen 5's style.css. The engine supports gens 6-7 since 2026-11-28
+  (damage-calc `gen6.ts`, checked against @smogon/calc: its docs/gen6_damage_reference.md §8).
+- **Show Damage** (Toggles group, after Show EV Gauge, every generation, on by default, not in presets) turns all of it
+  off: `damageShown` in each `damage.ts` checks it (gen1 `left_panel.show_damage`, the others `show_damage`).
 - Not done: the second trainer's team in a two-trainer battle (gens 3-5) shows no enemy damage; double battles count as
   singles (no spread reduction).
 

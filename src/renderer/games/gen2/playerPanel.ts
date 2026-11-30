@@ -177,10 +177,9 @@ interface MoveSlot {
     battleIcon: string | null;
     /** `undefined`: the cell is empty (neither of its `v-if` branches). */
     name: unknown;
-    /** The power cell, or in damage-range mode the damage cell: its `:key` and text. */
+    /** The power cell: its `:key` and text. */
     powerKey: unknown;
     power: unknown;
-    percent: unknown;
     accuracy: unknown;
     pp: unknown;
     /** In a battle: the damage against the enemy out (core/damage). */
@@ -188,11 +187,10 @@ interface MoveSlot {
 }
 
 export interface MoveListData {
-    /** The damage-range toggle as stored (the template compared it `== true` / `== false`). */
-    damageRanges: unknown;
     /**
-     * In a battle, once the calculator (core/damage) has an answer: damage, percent and hits to KO, whatever the old
-     * damage-range toggle says (its own formula, `damage_calculation`, is not used then).
+     * In a battle with "Show Damage" on, once the calculator (core/damage) has an answer: damage, percent and hits to
+     * KO instead of power, accuracy and PP. (It replaced the legacy app's hidden "damage ranges" mode and its own
+     * formula, `damage_calculation`, removed 2026-11-27.)
      */
     damage?: boolean;
     /** move1..move4; `null`: no move in the slot (`s1[move].value` is empty). Out of PP: Struggle, then three `null`s. */
@@ -207,37 +205,19 @@ export interface MoveListData {
 const struggleIcon = "images/gen2/type-icons-circular/curse.webp";
 
 /** The Struggle row (every move out of PP): power 50, PP "-". */
-function struggleSlot(vm: any, battle: boolean, ranges: unknown): MoveSlot {
-    const slot: MoveSlot = {
+function struggleSlot(vm: any, battle: boolean): MoveSlot {
+    return {
         battle, overworldIcon: struggleIcon, overworldIconShown: !battle, battleIcon: struggleIcon, name: "Struggle",
-        powerKey: undefined, power: undefined, percent: undefined, accuracy: undefined, pp: undefined,
+        powerKey: 50, power: 50, accuracy: `${moveText(vm.moveAccuracyEvasionDynamic("Struggle"))}%`, pp: "-",
     };
-    if (ranges == true) {
-        slot.powerKey = 50;
-        if (!battle) {
-            slot.power = slot.percent = "N/A";
-        } else {
-            const props = vm.game.properties;
-            const damage = vm.damage_calculation(props.battle.yourPokemon, props.battle.enemyPokemon, "Struggle", "Player");
-            slot.power = `${moveText(damage.damageMin)}-${moveText(damage.damageMax)}`;
-            slot.percent = `${moveText(damage.minPercentage)}-${moveText(damage.maxPercentage)}%`;
-        }
-    }
-    if (ranges == false) {
-        slot.powerKey = slot.power = 50;
-        slot.accuracy = `${moveText(vm.moveAccuracyEvasionDynamic("Struggle"))}%`;
-        slot.pp = "-";
-    }
-    return slot;
 }
 
 /**
  * The move list (the overlay's `player_move_list`): each value worked out once per change. The old template ran
- * `typeEffectiveness` twice per cell (`:key` and text) and `damage_calculation` twice per damage cell.
+ * `typeEffectiveness` twice per cell (`:key` and text).
  */
 export function playerMoveList(vm: any): MoveListData {
     const state = vm.g2stateVariable;
-    const ranges = vm.damage_ranges;
     const s1 = vm.s1;
     const battleMon = vm.game.properties.battle.yourPokemon;
     const battle = state == "Battle";
@@ -248,7 +228,7 @@ export function playerMoveList(vm: any): MoveListData {
         : s1[move + "pp"].value);
     if (allMovesOutOfPp(pps)) {
         const struggle = playerMoveDamage(vm, ["Struggle"]);
-        return { damageRanges: ranges, damage: !!struggle, rows: [{ ...struggleSlot(vm, battle, ranges), damage: struggle?.[0] }, null, null, null] };
+        return { damage: !!struggle, rows: [{ ...struggleSlot(vm, battle), damage: struggle?.[0] }, null, null, null] };
     }
     const engine = playerMoveDamage(vm, vm.pkmnMoves.map((move: string) => battleMon[move].value != null ? vm.move_name(vm.camelCase(battleMon[move].value)) : null));
     const rows = vm.pkmnMoves.map((move: string): MoveSlot | null => {
@@ -259,36 +239,23 @@ export function playerMoveList(vm: any): MoveListData {
             overworldIcon,
             overworldIconShown: !battle && overworldIcon != null,
             battleIcon: vm.moveTypeIcon(vm.batp()[move].value),
-            name: undefined, powerKey: undefined, power: undefined, percent: undefined, accuracy: undefined, pp: undefined,
+            name: undefined, powerKey: undefined, power: undefined, accuracy: undefined, pp: undefined,
         };
         const battleMove = battleMon[move].value;
         if (!battle && s1[move].value != null) slot.name = vm.move_name(vm.camelCase(s1[move].value));
         else if (battle && battleMove != null) slot.name = vm.move_name(vm.camelCase(battleMove));
-        if (ranges == true) {
-            slot.powerKey = vm.typeEffectiveness(battle ? battleMove : s1[move].value);
-            if (!battle) {
-                slot.power = "N/A";
-                if (s1[move].value != null) slot.percent = "N/A";
-            } else {
-                const damage = vm.damage_calculation(battleMon, vm.game.properties.battle.enemyPokemon, s1[move].value, "Player");
-                slot.power = `${moveText(damage.damageMin)}-${moveText(damage.damageMax)}`;
-                if (battleMove != null) slot.percent = `${moveText(damage.minPercentage)}-${moveText(damage.maxPercentage)}%`;
-            }
-        }
-        if (ranges == false) {
-            slot.powerKey = slot.power = vm.typeEffectiveness(battle ? battleMove : s1[move].value);
-            if (!battle && s1[move].value != null) {
-                slot.accuracy = `${moveText(vm.moveAccuracyEvasionDynamic(s1[move].value))}%`;
-                slot.pp = s1[move + "pp"].value;
-            } else if (battle && battleMove != null) {
-                slot.accuracy = `${moveText(vm.moveAccuracyEvasionDynamic(battleMove))}%`;
-                slot.pp = battleMon[move.toString() + "pp"].value;
-            }
+        slot.powerKey = slot.power = vm.typeEffectiveness(battle ? battleMove : s1[move].value);
+        if (!battle && s1[move].value != null) {
+            slot.accuracy = `${moveText(vm.moveAccuracyEvasionDynamic(s1[move].value))}%`;
+            slot.pp = s1[move + "pp"].value;
+        } else if (battle && battleMove != null) {
+            slot.accuracy = `${moveText(vm.moveAccuracyEvasionDynamic(battleMove))}%`;
+            slot.pp = battleMon[move.toString() + "pp"].value;
         }
         slot.damage = engine?.[vm.pkmnMoves.indexOf(move)];
         return slot;
     });
-    return { damageRanges: ranges, damage: !!engine, rows };
+    return { damage: !!engine, rows };
 }
 
 /** The cell on screen: the overworld copy is the `v-if` branch (key 0), the battle copy the `v-else(-if)` (key 1). */
@@ -306,11 +273,7 @@ export const moveListLayout = {
         ] },
     ] : [
         { class: "timerTitle moves_header", text: "Move" },
-        { show: list.damageRanges == true, children: [
-            { class: "timerTitle moves_header", style: "left: 225px;", text: "Dmg." },
-            { class: "timerTitle moves_header", style: "left: 298px;", text: "Range" },
-        ] },
-        { show: list.damageRanges == false, children: [
+        { children: [
             { class: "timerTitle moves_header", style: "left: 208px;", text: "Pwr." },
             { class: "timerTitle moves_header", style: "left: 278px;", text: "Acc." },
             { class: "timerTitle moves_header", style: "left: 328px;", text: "PP" },
@@ -329,8 +292,6 @@ export const moveListLayout = {
             { tag: "th", key: "pct", class: "movesetDamagePercent", text: row.damage?.pct ?? "—" },
             { tag: "th", key: "ko", class: "movesetKo", children: koChildren(row.damage?.ko || "—") },
         ] };
-        const ranges = list.damageRanges == true;
-        const powers = list.damageRanges == false;
         const power = (cls: string): MoveNode => ({ key: row.powerKey as MoveNode["key"], class: cls, text: row.power });
         return { tag: "tr", children: [
             { tag: "th", children: [
@@ -338,11 +299,9 @@ export const moveListLayout = {
                 { tag: "img", show: row.battle, class: "movesetIcon", src: row.battleIcon },
             ] },
             { tag: "th", class: "movesetName", children: [shownCopy(row, row.name)] },
-            ranges ? { tag: "th", children: [power("moveset_damage_min")] } : null,
-            ranges ? { tag: "th", class: "moveset_damage_min_percent", children: [shownCopy(row, row.percent)] } : null,
-            powers ? { tag: "th", children: [power("movesetPower")] } : null,
-            powers ? { tag: "th", class: "movesetAccuracy", children: [shownCopy(row, row.accuracy)] } : null,
-            powers ? { tag: "th", class: "movesetPP", children: [shownCopy(row, row.pp)] } : null,
+            { tag: "th", children: [power("movesetPower")] },
+            { tag: "th", class: "movesetAccuracy", children: [shownCopy(row, row.accuracy)] },
+            { tag: "th", class: "movesetPP", children: [shownCopy(row, row.pp)] },
         ] };
     }) }] }],
 };

@@ -256,7 +256,7 @@ function addToOffset(offset, ms) {
 }
 /** Plain settings, saved under their own names in the generation's section. */
 const SAVED_SETTINGS = [
-    "selected_game", "show_advanced_settings", "refilming_mode", "testRun", "right_ui", "show_wild_battles", "show_ev_gauge",
+    "selected_game", "show_advanced_settings", "refilming_mode", "testRun", "right_ui", "show_wild_battles", "show_ev_gauge", "show_damage",
     "show_nature_changes", "show_tutor_moves", "previous_label", "current_label", "previous_splits", "previous_splits_source",
     "current_splits", "toggle_compare_splits", "automatic_post_battle_splits", "unobtainable_moves_toggle", "banned_hidden_power",
     "shuckie_timer", "shuckie_counters", "stats_setting", "timer_startTimeOffset", "run_complete", "simple_data", "simple_data_str",
@@ -322,6 +322,8 @@ export default defineComponent({
             right_ui: readRightPanelMode(MyStorage.right_ui).mode === "Trainers" ? "Automatic" : readRightPanelMode(MyStorage.right_ui).mode,
             show_wild_battles: MyStorage.show_wild_battles ?? false,
             show_ev_gauge: MyStorage.show_ev_gauge ?? true,
+            // "Show Damage" (core/damage): damage, percent and hits to KO in battle, on by default.
+            show_damage: MyStorage.show_damage ?? true,
             show_nature_changes: MyStorage.show_nature_changes ?? true,
             show_tutor_moves: MyStorage.show_tutor_moves ?? true,
             stats_setting: MyStorage.stats_setting ?? "Automatic",
@@ -1213,6 +1215,31 @@ export default defineComponent({
             if (this._unmounted || value(P.meta?.save_loaded) !== true) return;
             if (!value(P.player?.name) && clockSeconds() === 0 && partyEmpty()) this.runStarted(Date.now() - at);
         });
+        // A new game that began before this overlay was up (2026-11-29, as gens 4 and 5: known-legacy-bugs #192). The
+        // tests above wait for a change, so an overlay that mounted after it (the mapper loaded, or reloaded, just after
+        // the game was started) never started the run. At mount:
+        // - X/Y, OR/AS: the clock already running with no name and no Pokemon is a new game's intro (a loaded save brings
+        //   its name with or before its time); started as of the clock, as the clock test does.
+        // - Sun/Moon, Ultra Sun/Ultra Moon: `save_loaded` on with no time played and no Pokemon, still so a moment later
+        //   (a Continue brings the time up to 60 frames after the name), is a new game before the player's house.
+        // A timer already running is left alone by runStarted; with the Super Shuckie timer on, its first answer is
+        // waited for, since that is how runStarted tells.
+        const introByClock = () => clockSeconds() > 0 && partyEmpty() && !value(P.player?.name);
+        const introBySave = () => value(P.meta?.save_loaded) === true && clockSeconds() === 0 && partyEmpty();
+        if (introByClock() || introBySave()) {
+            (async () => {
+                const at = Date.now();
+                const bySave = !introByClock();
+                if (bySave) await this.sleep(NEW_SAVE_CONFIRM_MS);
+                if (this.shuckie_timer == true && this.emulatorStats == null) {
+                    await this.fetchEmulatorStats();
+                    if (this.emulatorStats == null) return;
+                }
+                if (this._unmounted || !(bySave ? introBySave() : introByClock())) return;
+                console.log("[3ds] the overlay came up during a new game's intro: starting the run");
+                this.runStarted(bySave ? Date.now() - at : (clockSeconds() - 1) * 1000);
+            })();
+        }
 
         // THE STARTER: the party goes from empty to one Pokemon, a fresh one (level 6 or under, as OR/AS can level it in
         // its first battle; in the first hour of the save), and the settings' nature, ability, gender and IVs are written into it (starterWrite.ts). A save being

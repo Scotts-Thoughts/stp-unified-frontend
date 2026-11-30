@@ -593,6 +593,8 @@ export default defineComponent({
             // The enemy team in the order the trainer's AI sends it out (core/logic/sendOutOrder.ts), on by default.
             send_out_order               : MyStorage['send_out_order']         ?? true,
             show_ev_gauge                : MyStorage['show_ev_gauge']          ?? true,
+            // "Show Damage" (core/damage): damage, percent and hits to KO in battle, on by default.
+            show_damage                  : MyStorage['show_damage']            ?? true,
             // Webcam Mode (core/logic/webcamMode.ts): the right panel leaves the bottom right corner free.
             webcam_mode                  : MyStorage['webcam_mode']            ?? false,
             // Secondary Screen (core/logic/secondScreen.ts): the panel shortened as in Webcam Mode, the DS's second screen
@@ -7649,6 +7651,9 @@ export default defineComponent({
 
         this.load_all_settings()
         this.pokemon_list = this.species_function(this.g5PokemonData)
+        // A first launch has no saved clock: it stands at the start offset, paused, until a new game starts it (as the
+        // 3DS overlay). It used to run from 1970 (490,000 hours), so a first run's new game never started it.
+        if (MyStorage.timer_startTime == null) this.timer.setTimer(this.timer_startTimeOffset);
         this.timer.update();
         
         // Initialize evolution family list
@@ -7737,33 +7742,47 @@ export default defineComponent({
 
 
         // Resets
+        // A new game began (the flag below turned on): the timer starts if it stands at zero (only then: a reset late
+        // in the game turns the flag on again), the options are set and the attempt is counted.
+        // `emulatorStats` is null until Super Shuckie's first answer; reading through it used to throw there.
+        const newGameBegan = () => {
+            if (this.shuckie_timer == true) {
+                if (this.emulatorStats?.time_current != null) return
+                console.log("Sending emulator start")
+                this.sendEmulatorStart();
+            }
+            else {
+                // A running timer reads "0" in its first second; Timer.startTime leaves it alone, and so does this.
+                if (MyStorage.timer_pause == false || parseInt(this.timer.formatted_time[0]) != 0) return
+                this.timer.startTime(this.timer_startTimeOffset);
+            }
+            console.log("Setting options...")
+            this.set_options()
+            if (this.refilming_mode == false) { this.attempt_number++ }
+            this.current_splits = [] // a new run starts with an empty splits panel
+        }
         if (this.selected_game == "Black" || this.selected_game == "White" || this.selected_game == "Black 2" || this.selected_game == "White 2") {
             this.game.properties?.flags?.new_game.change(async (newProp, oldProp) => {
-                // console.log("New Game Flag Changed")
-                // console.log(newProp)
-                // console.log(this.timer.formatted_time[0])
-                // This should resolve the issue in Cynthia's chamber where the timer would restart when resetting against her
-                if (this.shuckie_timer == true) {
-                    if (newProp.value == true && this.emulatorStats.time_current == null) {
-                        console.log("Sending emulator start")
-                        this.sendEmulatorStart();
-                        console.log("Setting options...")
-                        this.set_options()
-                        if (this.refilming_mode == false) { this.attempt_number++ }
-                        this.current_splits = [] // a new run starts with an empty splits panel
-                    }
-                }
-                else {
-                    if (newProp.value == true && parseInt(this.timer.formatted_time[0]) == 0) {
-                        // this.startTime()
-                        this.timer.startTime(this.timer_startTimeOffset);
-                        console.log("Setting options...")
-                        this.set_options()
-                        if (this.refilming_mode == false) { this.attempt_number++ }
-                        this.current_splits = [] // a new run starts with an empty splits panel
-                    }
-                }
+                if (newProp.value == true) newGameBegan()
             })
+            // A new game that began before this overlay was up (2026-11-29, as gen4: known-legacy-bugs #192). The flag
+            // turns on ~0.4 s after power-on (Scott's Black b-landorus-1 and White 2 w-smeargle-1 replays) and stays on,
+            // so an overlay that mounted after that never saw it change. Until the player is named (~13 s in Black,
+            // ~19 s in White 2) the name is empty and the party too; a Continue brings the save's name at once. (The
+            // trainer id is no test here: Black 2/White 2 show the old save's id from power-on.) Started now, late by
+            // however long the overlay took to come up.
+            const newGameUnderWay = () => this.game.properties?.flags?.new_game?.value == true
+                && !this.game.properties?.player?.name?.value
+                && (Number(this.game.properties?.player?.team_count?.value) || 0) === 0
+            if (newGameUnderWay()) {
+                (async () => {
+                    // With the Super Shuckie timer on, its first answer says whether its timer already runs.
+                    if (this.shuckie_timer == true && this.emulatorStats == null && await this.fetchEmulatorStats() == null) return
+                    if (this._unmounted || !newGameUnderWay()) return
+                    console.log("[gen5] the overlay came up during a new game's intro: starting the run")
+                    newGameBegan()
+                })()
+            }
         }
         this.game.properties.player.name.change(async (newProp, oldProp) => {
             // console.log(newProp)

@@ -48,7 +48,8 @@ function side(vm: any, who: "player" | "enemy") {
 }
 
 export function damageShown(vm: any): boolean {
-    return vm.g2stateVariable == "Battle";
+    // "Show Damage" off: power, accuracy and PP as before (settingsPanel.ts).
+    return vm.show_damage != false && vm.g2stateVariable == "Battle";
 }
 
 function player(vm: any): MonInput | null {

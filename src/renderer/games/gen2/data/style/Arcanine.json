@@ -1,7 +1,7 @@
 {
-  "finished_run_count": 2,
-  "attempt_number": 3,
-  "kanto_badges": true,
+  "finished_run_count": 3,
+  "attempt_number": 4,
+  "kanto_badges": false,
   "backgroundYOffset": "-48",
   "backgroundScale": "200",
   "overlay_color": "#bf8153",
@@ -12,7 +12,8 @@
   "toggle_compare_splits": "First",
   "backgroundHue": 100,
   "backgroundTexture": "fire",
-  "backgroundContrast": 100,
-  "backgroundBrightness": 100,
-  "imageFlip": false
+  "backgroundContrast": 131,
+  "backgroundBrightness": 94,
+  "imageFlip": false,
+  "backgroundBlur": 1
 }

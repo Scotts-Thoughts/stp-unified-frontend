@@ -6,7 +6,8 @@
  */
 import { toDisplayString } from "vue";
 import type { FaultsNode } from "~/core/overlay/player/FaultsBox";
-import type { MoveChild, MoveNode, MoveRow } from "~/core/overlay/player/MoveList";
+import { koChildren, type MoveChild, type MoveNode, type MoveRow } from "~/core/overlay/player/MoveList";
+import { playerMoveDamage } from "./damage";
 import type { PopupBoxLayout, PopupBoxProps } from "~/core/overlay/player/PopupBox";
 import type { ExpBarLayout, ExpBarTiming } from "~/core/overlay/player/ExpBar";
 import type { TypeBadgesLayout } from "~/core/overlay/player/TypeBadges";
@@ -194,6 +195,9 @@ export const expBarTiming: ExpBarTiming = { maxDuration: 500 };
 
 export interface MoveListData {
     rows: readonly (MoveRow | null)[];
+    /** Damage columns (core/damage) instead of power, accuracy and PP: in a battle with "Show Damage" on, once the
+     *  calculator has an answer. */
+    damage?: boolean;
 }
 
 const typeIcon = (type: unknown) => `images/gen5/type-icons-circular/${String(type ?? "undefined").toLowerCase()}.webp`;
@@ -205,15 +209,17 @@ export function playerMoveList(vm: any): MoveListData {
     const known = solo.moves.filter((m: any) => m.name);
     if (solo.present && known.length && allMovesOutOfPp(known.map((m: any) => m.pp))) {
         // Struggle: typeless in effect, power 50, never misses (as gens 4-5 show it).
-        return { rows: [{ icon: typeIcon("curse"), name: "Struggle", power: 50, category: categoryIcon("Physical"), accuracy: "-%", pp: "-" }, null, null, null] };
+        const struggle = playerMoveDamage(vm, ["Struggle"]);
+        return { damage: !!struggle, rows: [{ icon: typeIcon("curse"), name: "Struggle", power: 50, category: categoryIcon("Physical"), accuracy: "-%", pp: "-", damage: struggle?.[0] }, null, null, null] };
     }
+    const damage = playerMoveDamage(vm, [0, 1, 2, 3].map((slot) => solo.moves[slot]?.name ?? null));
     const rows = [0, 1, 2, 3].map((slot): MoveRow | null => {
         const move = solo.moves[slot];
         if (!move?.name) return null;
         const shown = vm.moveFacts(move.name);
-        return { icon: typeIcon(shown.type), name: move.name, power: shown.power, category: categoryIcon(shown.category), accuracy: `${shown.accuracy}%`, pp: move.pp };
+        return { icon: typeIcon(shown.type), name: move.name, power: shown.power, category: categoryIcon(shown.category), accuracy: `${shown.accuracy}%`, pp: move.pp, damage: damage?.[slot] };
     });
-    return { rows };
+    return { damage: !!damage, rows };
 }
 
 const moveHeaders: MoveNode = { tag: "tr", class: "g4movepool_header", children: [
@@ -225,24 +231,39 @@ const moveHeaders: MoveNode = { tag: "tr", class: "g4movepool_header", children:
     { tag: "th", class: "align_right g4mp_pp", text: "PP" },
 ] };
 
-/** One table per move slot, laid out 1 2 / 3 4, at gen 5's places (the moveset zone scales them). */
+/** In a battle (`list.damage`): damage in HP, damage class, percent of the enemy's HP, hits to KO (core/damage). */
+const damageHeaders: MoveNode = { tag: "tr", class: "g4movepool_header", children: [
+    { tag: "th", class: "align_center g4mp_type", text: "Type" },
+    { tag: "th", class: "align_left g4mp_move", text: "Move" },
+    { tag: "th", class: "align_right g4mp_power", text: "Dmg." },
+    { tag: "th", class: "align_center g4mp_category", text: "DC" },
+    { tag: "th", class: "align_right g4mp_accuracy", text: "%" },
+    { tag: "th", class: "align_right g4mp_pp", text: "KO" },
+] };
+
+/** One table per move slot, laid out 1 2 / 3 4, at gen 5's places (the moveset zone scales them). The damage columns'
+ *  widths are gen 5's `damage_mode` rules, which this overlay's sheet takes over with gen 5's style.css. */
 export function moveListLayout(list: MoveListData): MoveChild[] {
     return list.rows.map((row, i): MoveNode => {
         const slot = i + 1;
-        return { tag: "table", key: slot, class: "posAbs g4movepool", style: `top: ${slot <= 2 ? 900 : 986}px; left: ${slot % 2 == 1 ? 457 : 966}px;`,
+        const dmg = list.damage ? row?.damage : undefined;
+        return { tag: "table", key: slot, class: list.damage ? "posAbs g4movepool damage_mode" : "posAbs g4movepool", style: `top: ${slot <= 2 ? 900 : 986}px; left: ${slot % 2 == 1 ? 457 : 966}px;`,
             children: [{ tag: "tbody", children: [
-                slot <= 2 ? moveHeaders : null,
+                slot <= 2 ? (list.damage ? damageHeaders : moveHeaders) : null,
                 row && { tag: "tr", children: [
                     { tag: "th", class: `align_left ${slot == 1 ? "g4mp_types" : "g4mp_type"}`, children: [
                         { tag: "img", class: "moveset_typeIcons centered-content dropshadow", src: row.icon },
                     ] },
                     { tag: "th", class: "align_left g4mp_move", text: row.name },
-                    { tag: "th", class: "align_right g4mp_power", text: row.power },
+                    list.damage ? { tag: "th", key: 2, class: "align_right g4mp_power", text: dmg?.hp ?? "—" }
+                        : { tag: "th", class: "align_right g4mp_power", text: row.power },
                     { tag: "th", class: "align_right g4mp_category", children: [
                         { tag: "img", class: "centered-content dropshadow", src: row.category },
                     ] },
-                    { tag: "th", class: "align_right g4mp_accuracy", text: row.accuracy },
-                    { tag: "th", class: "align_right g4mp_pp", text: row.pp },
+                    list.damage ? { tag: "th", key: 3, class: "align_right g4mp_accuracy", text: dmg?.pct ?? "—" }
+                        : { tag: "th", class: "align_right g4mp_accuracy", text: row.accuracy },
+                    list.damage ? { tag: "th", key: 4, class: "align_right g4mp_pp", children: koChildren(dmg?.ko || "—") }
+                        : { tag: "th", class: "align_right g4mp_pp", text: row.pp },
                 ] },
             ] }],
         };

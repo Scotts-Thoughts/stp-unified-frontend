@@ -29,7 +29,8 @@ function partyExtras(member: any): Partial<MonInput> {
 }
 
 export function damageShown(vm: any): boolean {
-    return val(vm.game.properties.meta.state) == "Battle";
+    // "Show Damage" off: power, accuracy and PP as before (settingsPanel.ts).
+    return vm.show_damage != false && val(vm.game.properties.meta.state) == "Battle";
 }
 
 function withAbility(mon: MonInput | null, node: any): MonInput | null {

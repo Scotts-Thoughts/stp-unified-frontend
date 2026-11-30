@@ -11,6 +11,7 @@ import { calcGen12Stats } from "@stp/damage-calc/stats";
 import { badgeIds, findSpecies, moveDamages, type FieldInput, type MonInput, type MoveDamage } from "~/core/damage/calc";
 import { damageData } from "~/core/damage/data";
 import { readMon, val, type MonPaths } from "~/core/damage/mapperMon";
+import { useOverlaySettingsStore } from "~/stores/useOverlaySettingsStore";
 
 /** A party struct (`player.team.0`, `battle.trainer.team.N`): one Special. */
 const PARTY: MonPaths = {
@@ -42,7 +43,8 @@ function field(props: any): FieldInput {
 }
 
 export function damageShown(meta: any): boolean {
-    return meta.gameState == "Battle";
+    // "Show Damage" off: power, accuracy and PP as before (settingsPanel.ts).
+    return meta.gameState == "Battle" && useOverlaySettingsStore().left_panel.show_damage != false;
 }
 
 function player(props: any): MonInput | null {

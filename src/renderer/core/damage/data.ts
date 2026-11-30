@@ -5,7 +5,16 @@ import type { DamageGameData } from "./calc";
  * Each game's damage data (`data/<slug>.json`, built by `tools/damage/build-data.mjs`), loaded the first time a
  * generation asks for it. Vite makes each file its own chunk, so a generation only ever loads its own games.
  */
-const FILES = import.meta.glob<DamageGameData>("./data/*.json", { import: "default" });
+const FILES: Record<string, () => Promise<DamageGameData>> = loadFiles();
+function loadFiles(): Record<string, () => Promise<DamageGameData>> {
+    // Vite turns this call into the file list at build time; under tsx (the parity tools that import a generation's
+    // panels) there is no `import.meta.glob`, and those tools never need damage data.
+    try {
+        return import.meta.glob<DamageGameData>("./data/*.json", { import: "default" });
+    } catch {
+        return {};
+    }
+}
 
 /** Edition `game` (games/genN/manifest.ts) → data file. */
 const SLUGS: Record<string, string> = {
@@ -14,6 +23,8 @@ const SLUGS: Record<string, string> = {
     "Emerald": "emerald", "FireRed and LeafGreen": "firered-leafgreen", "Ruby and Sapphire": "emerald",
     "Diamond and Pearl": "diamond-pearl", "Platinum": "platinum", "HeartGold and SoulSilver": "heartgold-soulsilver",
     "Black": "black-white", "White": "black-white", "Black 2": "black2-white2", "White 2": "black2-white2",
+    "X and Y": "x-y", "Omega Ruby and Alpha Sapphire": "omega-ruby-alpha-sapphire",
+    "Sun and Moon": "sun-moon", "Ultra Sun and Ultra Moon": "ultra-sun-ultra-moon",
 };
 
 const loaded = shallowReactive(new Map<string, DamageGameData>());

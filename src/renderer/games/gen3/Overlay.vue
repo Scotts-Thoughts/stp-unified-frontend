@@ -1019,6 +1019,8 @@ export default defineComponent({
             // The enemy team in the order the trainer's AI sends it out (core/logic/sendOutOrder.ts), on by default.
             send_out_order:      MyStorage['send_out_order']      ?? true,
             show_ev_gauge:       MyStorage['show_ev_gauge']       ?? true,
+            // "Show Damage" (core/damage): damage, percent and hits to KO in battle, on by default.
+            show_damage:         MyStorage['show_damage']         ?? true,
             // Webcam Mode (core/logic/webcamMode.ts): the right panel leaves the bottom right corner free.
             webcam_mode:         MyStorage['webcam_mode']         ?? false,
             // The trainer the "Trainers" right panel previews (a trainer-table id), and the picker's search text.
@@ -1144,6 +1146,7 @@ export default defineComponent({
                 "show_wild_battles",
                 "send_out_order",
                 "show_ev_gauge",
+                "show_damage",
                 "webcam_mode",
                 "examined_trainer",
                 "no_counters",
@@ -5966,6 +5969,9 @@ export default defineComponent({
         }, 10); // 100ms = 10 times per second (adjust as needed)
 
         // console.log("mapper set")
+        // A first launch has no saved clock: it stands at the start offset, paused, until a new game starts it (as the
+        // 3DS overlay). It used to run from 1970 (490,000 hours), so a first run's new game never started it.
+        if (MyStorage.timer_startTime == null) this.timer.setTimer(this.timer_startTimeOffset);
         this.timer.update();
         this.load_all_settings()
 

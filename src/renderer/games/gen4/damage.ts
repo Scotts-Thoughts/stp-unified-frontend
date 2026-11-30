@@ -20,7 +20,8 @@ function side(vm: any, group: "player_side" | "enemy_side") {
 /** The damage is shown only in a battle that is still on. */
 export function damageShown(vm: any): boolean {
     const meta = vm.game.properties.meta;
-    return val(meta.state) == "Battle" && val(meta.state_enemy) != "Battle Finished";
+    // "Show Damage" off: power, accuracy and PP as before (settingsPanel.ts).
+    return vm.show_damage != false && val(meta.state) == "Battle" && val(meta.state_enemy) != "Battle Finished";
 }
 
 function player(vm: any): MonInput | null {

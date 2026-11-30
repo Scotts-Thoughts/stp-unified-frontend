@@ -617,6 +617,8 @@ export default defineComponent({
             // The enemy team in the order the trainer's AI sends it out (core/logic/sendOutOrder.ts), on by default.
             send_out_order         : MyStorage['send_out_order']       ?? true,
             show_ev_gauge          : MyStorage['show_ev_gauge']        ?? true,
+            // "Show Damage" (core/damage): damage, percent and hits to KO in battle, on by default.
+            show_damage            : MyStorage['show_damage']          ?? true,
             // Webcam Mode (core/logic/webcamMode.ts): the right panel leaves the bottom right corner free.
             webcam_mode            : MyStorage['webcam_mode']          ?? false,
             // Secondary Screen (core/logic/secondScreen.ts): the panel shortened as in Webcam Mode, the DS's second screen under it.
@@ -6971,7 +6973,8 @@ export default defineComponent({
             }
 
             var stabModifier = this.determineSTAB(x)
-            if (player_ability == "Adaptability") {
+            // Adaptability only raises a same-type bonus, 1.5 -> 2 (pokeplatinum BattleSystem_CalcMoveDamage)
+            if (player_ability == "Adaptability" && stabModifier == 1.5) {
                 stabModifier = 2
             }
 
@@ -7438,39 +7441,44 @@ export default defineComponent({
         // dropped every real reset), so reset_detected compares Super Shuckie's emulated clock instead: a resume
         // makes it jump, a reset doesn't (confirmReset's `before`).
         const saveDataNeverTells = () => false
-        if (this.selected_game == "Platinum" || this.selected_game == "Diamond and Pearl") {
+        // A new game began (the flag below turned on): the timer starts if it stands at zero (only then: a reset
+        // against Cynthia turns the flag on again), the starter is written and the attempt is counted.
+        // `emulatorStats` is null until Super Shuckie's first answer; reading through it used to throw there.
+        const newGameBegan = () => {
+            if (this.shuckie_timer == true) {
+                if (this.emulatorStats?.time_current != null) return
+                console.log("Sending emulator start")
+                this.sendEmulatorStart();
+            }
+            else {
+                // A running timer reads "0" in its first second; startTime() leaves it alone, and so does this.
+                if (this.timer_pause == false || parseInt(this.timer_formatted_time[0]) != 0) return
+                this.startTime()
+            }
+            this.update_rom_starter_and_intro_mon();
+            this.blackout = false;
+            if (this.refilming_mode == false) { this.attempt_number++ }
+            this.current_splits = [] // a new run starts with an empty splits panel
+        }
+        const platinum = this.selected_game == "Platinum" || this.selected_game == "Diamond and Pearl"
+        const hgss = this.selected_game == "HeartGold and SoulSilver"
+        if (platinum) {
             this.game.properties?.flags?.new_game_1.change(async (newProp, oldProp) => {
                 if (this.timer_frame_live) this.updateTime() // the frame loop is off while the out-of-process clock shows
+                if (newProp.value == true) newGameBegan()
                 if (this.shuckie_timer == true) {
-                    if (newProp.value == true && this.emulatorStats.time_current == null) {
-                        console.log("Sending emulator start")
-                        this.sendEmulatorStart();
-                        this.update_rom_starter_and_intro_mon();
-                        this.blackout = false;
-                        if (this.refilming_mode == false) { this.attempt_number++ }
-                        this.current_splits = [] // a new run starts with an empty splits panel
-                    }
-                    if (this.emulatorStats.time_current > 0 && newProp.value == false && oldProp.value == true) {
+                    if (this.emulatorStats?.time_current > 0 && newProp.value == false && oldProp.value == true) {
                         this.reset_detected(saveDataNeverTells)
                     }
                 }
                 else {
-                    // This should resolve the issue in Cynthia's chamber where the timer would restart when resetting against her
-                    if (newProp.value == true && parseInt(this.timer_formatted_time[0]) == 0) {
-                        this.startTime()
-                        // if (this.shuckie_timer == true) { this.sendEmulatorStart(); }
-                        this.update_rom_starter_and_intro_mon();
-                        this.blackout = false;
-                        if (this.refilming_mode == false) { this.attempt_number++ }
-                        this.current_splits = [] // a new run starts with an empty splits panel
-                    }
                     if (parseInt(this.timer_formatted_time[0]) > 0 && newProp.value == false && oldProp.value == true) {
                         this.reset_detected(saveDataNeverTells)
                     }
                 }
             })
         }
-        if (this.selected_game == "HeartGold and SoulSilver") {
+        if (hgss) {
             // HG/SS counts when the value returns, not when it goes. See saveDataNeverTells above: the value is back
             // well inside a second of a real reset, so how long it was gone says nothing.
             const hgss_reset = () => {
@@ -7485,32 +7493,36 @@ export default defineComponent({
             }
             this.game.properties?.variables?.game_started.change(async (newProp, oldProp) => {
                 if (this.timer_frame_live) this.updateTime() // the frame loop is off while the out-of-process clock shows
+                if (newProp.value == 56150) newGameBegan()
                 if (this.shuckie_timer == true) {
-                    if (newProp.value == 56150 && this.emulatorStats.time_current == null) {
-                        console.log("Sending emulator start")
-                        this.sendEmulatorStart();
-                        this.update_rom_starter_and_intro_mon();
-                        this.blackout = false;
-                        if (this.refilming_mode == false) { this.attempt_number++ }
-                        this.current_splits = [] // a new run starts with an empty splits panel
-                    }
-                    if (this.emulatorStats.time_current > 0 && newProp.value != 0) {
+                    if (this.emulatorStats?.time_current > 0 && newProp.value != 0) {
                         hgss_reset()
                     }
                 }
                 else {
-                    if (newProp.value == 56150 && parseInt(this.timer_formatted_time[0]) == 0) {
-                        this.startTime()
-                        this.update_rom_starter_and_intro_mon();
-                        this.blackout = false;
-                        if (this.refilming_mode == false) { this.attempt_number++ }
-                        this.current_splits = [] // a new run starts with an empty splits panel
-                    }
                     if (parseInt(this.timer_formatted_time[0]) > 0 && newProp.value != 0) { // TODO How do resets work in HGSS?
                         hgss_reset()
                     }
                 }
             })
+        }
+        // A new game that began before this overlay was up (2026-11-29). The flags above turn on as the game reads its
+        // save at power-on, ~0.7 s in (Scott's Platinum and HeartGold replays), and stay on for the whole run, so an
+        // overlay that mounted after that (the mapper loaded, or reloaded, just after the game was started) never saw
+        // them change: no timer, no starter written. The save has no trainer id until the intro ends (~19 s in
+        // Platinum, ~12 s in HeartGold) and gets one at once on a Continue, so a flag already on with no trainer id is
+        // a new game under way. It is started now, late by however long the overlay took to come up.
+        const newGameUnderWay = () => Number(this.game.properties?.player?.player_id?.value) === 0
+            && (platinum ? this.game.properties?.flags?.new_game_1?.value == true
+                : hgss ? this.game.properties?.variables?.game_started?.value == 56150 : false)
+        if (newGameUnderWay()) {
+            (async () => {
+                // With the Super Shuckie timer on, its first answer says whether its timer already runs.
+                if (this.shuckie_timer == true && this.emulatorStats == null && await this.fetchEmulatorStats() == null) return
+                if (this._unmounted || !newGameUnderWay()) return
+                console.log("[gen4] the overlay came up during a new game's intro: starting the run")
+                newGameBegan()
+            })()
         }
         //Blackouts
         this.game.properties.battle.player.team[0].stats.hp.change((newProp, oldProp) => {

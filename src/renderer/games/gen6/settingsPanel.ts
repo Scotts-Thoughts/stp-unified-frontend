@@ -290,6 +290,11 @@ export function threeDsSettingsPanel(vm: any, manifest: ModuleManifest): Setting
                 flag(vm, "display.show_ev_gauge", "Show EV Gauge", "show_ev_gauge", {
                     title: "A gauge under each stat in the regular stats view: one pill per vitamin, then a bar up to the most EVs a stat can hold.",
                 }),
+                flag(vm, "display.show_damage", "Show Damage", "show_damage", {
+                    title: "In a battle: each move's damage, its percent of the target's HP and the hits to KO (yours in the move list, the enemy's in the enemy panel). Off: power, accuracy and PP, as before.",
+                    // A streaming choice, not part of a Pokémon's look: not saved in presets.
+                    preset: false,
+                }),
                 flag(vm, "display.show_nature_changes", "Show Nature Arrows", "show_nature_changes"),
                 flag(vm, "moves.show_tutor_moves", "Show Tutor Moves", "show_tutor_moves", { available: () => vm.has_tutor_moves }),
             ],

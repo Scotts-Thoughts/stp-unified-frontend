@@ -682,3 +682,14 @@ was changed; the numbers are here so the next pass does not repeat them.
 - **Voice**: `parity:voice` measured 6.0% of one core. Skipping the recognizer in silence was considered and left: the
   self-test has only 1.5 s of quiet between clips, so it cannot show such a gate is safe, and a streamer talks for
   most of a run.
+
+## Eighth pass (2026-11-29): the style files went back to slow
+
+The generated styles (2026-11-25) took the per-species style files from 140-390 per generation to 1,703 (gen4) and
+2,828 (gen5), each its own lazy chunk (9,226 files in `out/renderer/assets`). Requested together they still cost
+gen4 ~2.5 s between `/mapper` answering and `__cutterOverlayReady` (built app, Platinum smoke fixture, real clock;
+the 2026-11-02 figure was 470-635 ms). The files are now bundled into each generation's chunk (`eager: true` in
+every `storage.ts` glob, `loadStyleFiles` takes the values): gen4 1.05-1.10 s, gen5 ~1.4 s, 60 asset files. The
+Platinum smoke fixture is pixel-exact against the run before the change. Measured with a script that runs
+`tools/parity/run.ts`'s `run()` with `realtime: true` and, in `beforeReplay`, waits for `__cutterOverlayReady` and
+reads `performance.now()` and the `/mapper` resource timing.

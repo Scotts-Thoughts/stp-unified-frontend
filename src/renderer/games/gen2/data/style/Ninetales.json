@@ -13,5 +13,7 @@
   "backgroundTexture": "fire",
   "backgroundXOffset": "-79",
   "backgroundBrightness": "73",
-  "backgroundFlip": true
+  "backgroundFlip": true,
+  "backgroundBlur": 0,
+  "backgroundContrast": 100
 }

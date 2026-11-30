@@ -1,4 +1,3 @@
-import "../../styles/player.css";
 import { createCommentVNode, defineComponent, h, toDisplayString, vShow, withDirectives, type PropType, type VNode } from "vue";
 
 /**

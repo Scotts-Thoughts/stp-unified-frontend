@@ -1,0 +1,21 @@
+{
+  "overlay_color": "#6fa096",
+  "ui_saturation": 1.9,
+  "imageXOffset": -34,
+  "imageYOffset": -103,
+  "imageScale": 0.59,
+  "imageFlip": true,
+  "backgroundTexture": "Snowy Trees",
+  "backgroundBrightness": 41,
+  "backgroundContrast": 169,
+  "backgroundSaturation": 100,
+  "backgroundBlur": 2,
+  "backgroundHue": 0,
+  "backgroundScale": 100,
+  "backgroundUrl": "",
+  "backgroundFlip": false,
+  "backgroundXFlip": false,
+  "use_custom_background": false,
+  "backgroundXOffset": 0,
+  "backgroundYOffset": 0
+}

@@ -14,6 +14,9 @@ import type { EnemyRowArt } from "~/core/logic/webcamMode";
 import { withStage, type StatKey } from "./logic/battle";
 import { dexEntry, speciesArtPath } from "./logic/species";
 import type { GameData } from "./data";
+import { enemyDamageOf, enemyMoveCell } from "~/core/overlay/enemyMoveCell";
+import type { EnemyMoveView } from "~/core/overlay/enemyTeamView";
+import { enemyMoveDamage } from "./damage";
 
 /** Where `images/gen6/ui/opponent.svg` draws its rows (gen 5's numbers: the right zone keeps gen 5's coordinates). */
 export const ENEMY_ROW_ART: EnemyRowArt = { tops: [68, 234, 401, 567, 734, 901], height: 162, cornerTop: 24, cornerBottom: 24 };
@@ -57,9 +60,10 @@ export interface ThreeDsEnemyTeam extends EnemyTeamView<ThreeDsEnemySlot> {
 
 const typeIcon = (type: unknown) => `images/gen5/type-icons-circular/${String(type ?? "undefined").toLowerCase()}.webp`;
 
-function slotView(data: GameData, mon: Battler, playerSpeed: number): ThreeDsEnemySlot {
+function slotView(vm: any, data: GameData, mon: Battler, playerSpeed: number): ThreeDsEnemySlot {
     const entry = dexEntry(data, mon.species);
     const fainted = !(mon.hp > 0);
+    const damage = enemyMoveDamage(vm, mon, [0, 1, 2, 3].map((i) => mon.moves[i]?.name ?? null));
     const order = speedOrder(playerSpeed, withStage(mon.stats.speed, mon.stages.speed));
     return {
         slot: mon.slot,
@@ -84,7 +88,7 @@ function slotView(data: GameData, mon: Battler, playerSpeed: number): ThreeDsEne
         stats: STATS.map(([, , , stat]) => ({ value: toDisplayString(stat === "hp" ? mon.hpMax : withStage(mon.stats[stat], mon.stages[stat])) })),
         moves: [0, 1, 2, 3].map((i) => {
             const name = mon.moves[i]?.name ?? null;
-            return { known: name != null, icon: typeIcon(name ? data.moves[name]?.type : null), name };
+            return { known: name != null, icon: typeIcon(name ? data.moves[name]?.type : null), name, damage: enemyDamageOf(damage, i) };
         }),
         mods: STAGED.map((name) => ({ name, shown: !!mon.stages[name], text: formatStage(mon.stages[name]) })),
     };
@@ -99,7 +103,7 @@ export function enemyTeamView(vm: any, team: readonly Battler[], header: string)
         crop: `height: ${HEIGHTS[Math.max(1, Math.min(6, team.length))]}; filter: saturate(${vm.ui_saturation}) drop-shadow(0px 0px 1px #000000)`,
         overlayColor: vm.overlay_color,
         frames: vm.game_info.frames,
-        slots: team.slice(0, 6).map((mon, row) => ({ ...slotView(data, mon, playerSpeed), row })),
+        slots: team.slice(0, 6).map((mon, row) => ({ ...slotView(vm, data, mon, playerSpeed), row })),
     };
 }
 
@@ -156,7 +160,7 @@ function slotNodes(slot: ThreeDsEnemySlot): EnemyNode {
                                         show: move.known,
                                         children: [
                                             { tag: "th", children: [{ tag: "img", class: "icons moveIcon", src: move.icon }] },
-                                            { tag: "th", class: "align_left", style: "font-size: 14px;", text: move.name },
+                                            enemyMoveNameCell(move),
                                         ],
                                     })),
                                 }],
@@ -174,6 +178,11 @@ function slotNodes(slot: ThreeDsEnemySlot): EnemyNode {
             }],
         }],
     };
+}
+
+/** A move's name cell; in a battle the name over its damage (core/overlay/enemyMoveCell.ts), a table cell as gen 5's. */
+function enemyMoveNameCell(move: EnemyMoveView): EnemyNode {
+    return { ...enemyMoveCell("align_left", move, "font-size: 14px;"), tag: "th", class: "align_left" };
 }
 
 /** The panel inside the overlay's enemy team branch (gen 5's tree). */

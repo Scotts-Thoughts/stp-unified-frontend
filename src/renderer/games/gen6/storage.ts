@@ -41,7 +41,7 @@ export const VISUAL_STYLE_FIELDS: readonly string[] = [
     "backgroundContrast", "backgroundSaturation",
 ];
 
-const styleFiles = import.meta.glob("./data/style/*.json", { import: "default" }) as Record<string, () => Promise<unknown>>;
+const styleFiles = import.meta.glob("./data/style/*.json", { import: "default", eager: true }) as Record<string, unknown>;
 
 let styleSettingsManager: StyleSettingsStore | null = null;
 

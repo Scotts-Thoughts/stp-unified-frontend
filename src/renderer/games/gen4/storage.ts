@@ -70,8 +70,8 @@ export const GEN4_STYLE_PROPERTIES: readonly string[] = [
     'selected_evolution_species'
 ];
 
-/** One JSON file per game+species; `index.json` lists the keys (tools/port/port-style-defaults.ts). */
-const styleFiles = import.meta.glob("./data/style/*.json", { import: "default" }) as Record<string, () => Promise<unknown>>;
+/** One JSON file per game+species; `index.json` lists the keys (tools/port/port-style-defaults.ts), bundled into this chunk (core/persistence/styleFiles.ts). */
+const styleFiles = import.meta.glob("./data/style/*.json", { import: "default", eager: true }) as Record<string, unknown>;
 
 let styleSettingsManager: StyleSettingsStore | null = null;
 
@@ -104,7 +104,9 @@ export const MyStorage: Record<string, any> = new Proxy({} as Record<string, any
         manager().set(prop, value);
         return true;
     },
-    get: (_, prop: string) => {
+    get: (_, prop: string | symbol) => {
+        // Vue asks a wrapped object for Symbol keys (`Symbol.toStringTag`); the style-key regex threw on them (2026-11-29).
+        if (typeof prop !== "string") return undefined;
         if (prop === "clear") return () => { /* localStorage.clear(): nothing to clear in the file store's cache-by-key model */ };
         if (prop === "entries") return () => [];
         if (prop === "keys") return () => [];

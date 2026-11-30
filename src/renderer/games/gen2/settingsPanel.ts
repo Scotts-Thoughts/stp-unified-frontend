@@ -306,6 +306,11 @@ export function gen2SettingsPanel(vm: any): SettingsPanelSpec {
                 flag(vm, "display.show_ev_gauge", "Show EV Gauge", "show_ev_gauge", {
                     title: "A gauge under each stat in the regular stats view: one pill per vitamin, then a bar up to the most stat experience a stat can hold.",
                 }),
+                flag(vm, "display.show_damage", "Show Damage", "show_damage", {
+                    title: "In a battle: each move's damage, its percent of the target's HP and the hits to KO (yours in the move list, the enemy's in the enemy panel). Off: power, accuracy and PP, as before.",
+                    // A streaming choice, not part of a Pokémon's look: not saved in presets.
+                    preset: false,
+                }),
                 flag(vm, "display.send_out_order", "Predicted Send-Out Order", "send_out_order"),
                 flag(vm, "display.webcam_mode", "Webcam Mode", "webcam_mode", {
                     title: "Keeps the right panel above the bottom right corner and hides the tutor moves, to leave room for a webcam.",

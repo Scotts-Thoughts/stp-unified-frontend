@@ -146,7 +146,9 @@ function defaultOverlaySettings() {
 					mode: StatsPanelMode.automatic,
 					/** "Show EV Gauge": the stat experience gauge under each tile in the Automatic view (core/overlay/player/evGauge.ts). */
 					show_ev_gauge: true as boolean,
-				}
+				},
+				/** "Show Damage": damage, percent and hits to KO in battle (core/damage); off, power/accuracy/PP. */
+				show_damage: true as boolean,
 			},
 			pop_ups: {
 				enabled: true as boolean,

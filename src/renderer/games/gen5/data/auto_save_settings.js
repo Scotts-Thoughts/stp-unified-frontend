@@ -61,6 +61,7 @@ export const auto_save_settings = [
     "show_wild_battles",
     "send_out_order",
     "show_ev_gauge",
+    "show_damage",
     "webcam_mode",
     "examined_trainer",
     "previous_label",

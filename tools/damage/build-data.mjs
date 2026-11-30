@@ -39,6 +39,10 @@ const GAMES = [
   { slug: 'heartgold-soulsilver', gen: 4, dex: ['pokedex.js', 'HeartGold and SoulSilver'] },
   { slug: 'black-white', gen: 5, dex: ['pokedex/black_white.js'] },
   { slug: 'black2-white2', gen: 5, dex: ['pokedex/black2_white2.js'] },
+  { slug: 'x-y', gen: 6, dex: ['pokedex/x_y.js'] },
+  { slug: 'omega-ruby-alpha-sapphire', gen: 6, dex: ['pokedex/omega_ruby_alpha_sapphire.js'] },
+  { slug: 'sun-moon', gen: 7, dex: ['pokedex/sun_moon.js'] },
+  { slug: 'ultra-sun-ultra-moon', gen: 7, dex: ['pokedex/ultra_sun_ultra_moon.js'] },
 ]
 
 /** Per-game move fixes data_objects keeps outside the gen table (Matchup Planner MOVE_GAME_OVERRIDES). */

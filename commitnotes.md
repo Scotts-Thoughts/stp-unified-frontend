@@ -766,3 +766,96 @@
   confirm, OR and Ultra Moon reset + Continue leave the timer at 0 with no attempt counted.
 - Not checked: a new game in OR/AS or US/UM (no replay of one exists), a live run through Poke-A-Byte and Super
   Shuckie, and the Super Shuckie timer path (the harness runs the local timer).
+
+## Show Damage toggle (all five generations)
+
+- New "Show Damage" switch in each generation's Toggles group (after Show EV Gauge), on by default, saved per
+  generation (gen1 `left_panel.show_damage`, gens 2-5 `show_damage`), not saved in presets. Off: the battle move list
+  shows power, accuracy and PP again and the enemy panel drops its damage lines. Each generation gets an unbound
+  shortcut action for it, `display.show_damage` (derived from the panel, as every toggle is).
+- Removed gen 2's hidden legacy "damage ranges" setting (`damage_ranges`, no control in the panel) with its own
+  formula `damage_calculation` and the dead `moveset_damage_*` CSS; the engine's numbers replace it in battle.
+- `core/overlay/player/MoveList.ts` no longer imports `player.css` (the tools that import a generation's panels under
+  tsx couldn't load CSS; the sheet is loaded by other components in every generation), and `core/damage/data.ts`
+  falls back to no data where `import.meta.glob` doesn't exist (tsx), so `parity:action-ids` runs again.
+- Verified: `npm run typecheck`; `parity:damage`, `parity:presets`, `parity:shortcuts`, `parity:action-ids` (the new
+  action in all five); gen 4 staged battle in the harness with the switch on (damage shown) and switched off from a
+  script (Pwr./Acc./PP back). Not checked on screen: the switch itself being clicked, gens 1-3 and 5 with it off.
+  `parity:drift` still fails only on gen5 `load_all_settings`, as before this change.
+
+## Gen 4: Adaptability no longer doubles moves of another type
+- The effective-power column gave every move Adaptability's x2 bonus, even moves that don't match the user's type (Eevee's Bite showed 120 against Nosepass instead of 60). Now it is x2 only for a same-type move, as in the game (pokeplatinum `BattleSystem_CalcMoveDamage`) and as gen 5 already did. The old gen 4 app had the same bug; logged as #191 in `docs/known-legacy-bugs.md`.
+- Gen 5 and the send-out order logic were already right. Gens 1-3 have no Adaptability.
+- Refreshed gen 4's `typeEffectiveness` fingerprint in `tools/parity/drift-allowlist.json` (the method was already allowlisted as differing).
+- Checked: `npm run typecheck` passes. `npm run parity:drift` passes for this change; it still fails on gen 5's `load_all_settings`, from another uncommitted edit that isn't mine.
+- Not checked: on screen or in the harness (no fixture has an Adaptability Pokémon).
+
+## Damage for gens 6-7 (engine + 3DS overlay)
+
+- **Engine (`A:\Programs\stp-damage-calc`, uncommitted there, alongside another agent's uncommitted engine edits)**:
+  gens 6 and 7 added in `src/gen6.ts` (one pipeline, branching on the gen): crits ×1.5, the Fairy type and Steel's
+  lost resistances, gems ×1.3, terrains, the gen 6/7 abilities (-ate, Tough Claws, Strong Jaw, Mega Launcher, auras,
+  Fur Coat, Fluffy, Prism Armor, Shadow Shield, Neuroforce, Water Bubble, Steelworker, Bulletproof, Dazzling...),
+  Assault Vest, Pixie Plate, Roseli Berry, Facade ignoring burn, Knock Off ×1.5, Hidden Power 60, Aurora Veil, the
+  gen 6+ crit table, gen 7 pinch berries, a minimum of 1 damage. Docs: `docs/gen6_damage_reference.md`,
+  `docs/gen7_damage_reference.md`. Tests: `src/__tests__/gen67.test.ts` (192 engine tests pass, typecheck clean).
+- One change reaches older gens: Sheer Force no longer boosts V-create (it only lowers the user's stats; Showdown
+  agrees). Gens 1-5 otherwise unchanged (the existing 177 tests pass).
+- Checked against `@smogon/calc` 0.11 (Solodex's copy): 2,451 of 2,453 generated gen 6-7 matchups identical (the two
+  others are Dream Eater on an awake target, which the engine shows with a note), and 91 targeted cases covering
+  every new rule, all identical.
+- **Overlay**: `damage-calc/` holds a copy of the engine's working files so the overlay builds with gens 6-7 now.
+  **Scott: commit and push the engine first; then reset `damage-calc/` to that commit
+  (`git -C damage-calc checkout -- . && git -C damage-calc pull`) and commit the new submodule commit here.**
+- 3DS overlay: `games/gen6/damage.ts`, damage columns in its move list, damage lines in its enemy panel, and the
+  Show Damage toggle. Data for X/Y, OR/AS, Sun/Moon, Ultra Sun/Ultra Moon added to `core/damage/data/`. The 3DS
+  mappers have no weather, terrain, screens or enemy status, so those are never counted there.
+- Verified: typecheck, `parity:damage`, harness pictures of staged battles in all seven generations (X/Y and Sun/Moon
+  from fixtures built from the installed 3DS mapper files). Not verified: a live 3DS run; OR/AS and USUM (same code as
+  X/Y and Sun/Moon); `parity:action-ids` doesn't cover gens 6-7.
+
+## Gen 4 timer not starting, and slow game loads (2026-11-29)
+- Cause, from Scott's replays (Platinum p-abomasnow-line-2 and the four short default-3..6 boots before it, HeartGold
+  h-lumineon-line-2): the new-game flag the timer waits for (`flags.new_game_1`, HG/SS `variables.game_started`)
+  turns on ~0.7 s after power-on and stays on all run. The overlay only reacted to it *changing*, so when the
+  overlay was still loading at that moment, the timer, the starter write and the attempt count never happened.
+- gen4 `Overlay.vue`: at mount, a flag already on with trainer id 0 (the intro, ~19 s in Platinum, ~12 s in HG/SS)
+  starts the run then (late by the load time). The two games' four copies of the start code are one `newGameBegan`.
+  With the Super Shuckie timer on, the start read `emulatorStats.time_current` while `emulatorStats` was still null
+  (threw); now `?.`. A running timer in its first second is no longer restarted / counted twice.
+  known-legacy-bugs #192.
+- Slow load: the 2026-11-25 generated styles made 1,700-2,800 style files per generation, each its own lazy chunk;
+  gen4 took ~2.5 s from mapper loaded to overlay up (was ~0.5 s). They are now bundled into the generation's chunk
+  (`eager: true` in gens 2, 3, 4, 5 and 6's `storage.ts`, `core/persistence/styleFiles.ts`): gen4 ~1.1 s, gen5 ~1.4 s.
+- Docs: ARCHITECTURE §3 (style files stay eager; a slow load misses change-only triggers), performance-followups
+  eighth pass.
+- Verified: `npm run typecheck`; `npm run build`; `parity:drift` (only the known gen5 `load_all_settings` failure);
+  harness, Platinum smoke fixture: pixel-exact and all oracles green against the run before the change; two variants
+  of it: overlay up mid-intro now starts the clock, overlay up mid-run leaves it at 0; gen3 and gen5 smoke fixtures
+  run with no new console errors (no before/after diff for them). Not run: gen2 and gen6 (no fixture run), the
+  Super Shuckie timer mode path, HG/SS through the harness, and a real game with PokeAByte.
+- Not done: gens 1, 2, 3, 5 and 6 may have the same miss if their start trigger also fires before the overlay is
+  up; not checked against their replays.
+
+## New-game start when the overlay comes up late: the other generations (2026-11-29)
+- Checked every generation's timer start. Gens 1-3 start on a button press (gen1/gen2: the trainer id appearing at
+  New Game; gen3: the menu changing to the New Game scene), so only a load finishing in the last moment before it
+  could miss it; left as they are.
+- gen5 had gen4's problem: `flags.new_game` turns on ~0.4 s after power-on and stays on (Scott's Black b-landorus-1
+  and White 2 w-smeargle-1 replays). At mount, a flag already on with no name and no party (the intro, ~13 s Black,
+  ~19 s White 2) now starts the run. The trainer id is no test in gen5: Black 2/White 2 show the old save's id from
+  power-on. The start code is one `newGameBegan`, and `emulatorStats?.` as in gen4.
+- The 3DS overlay (gens 6/7): at mount, a clock already running with no name and no party (X/Y, OR/AS), or
+  `save_loaded` on with no time played and no party for 1.5 s (S/M, US/UM), starts the run.
+- Found on the way, gens 3 and 5: on a first launch (no saved clock) the timer ran from 1970 (490,908 hours) instead of
+  standing at zero, so the first run's new game could never start it. Now set at mount as the 3DS overlay does
+  (known-legacy-bugs #193).
+- Found on the way, gens 2-5: the settings store's proxy threw on Symbol keys, so reading `this.timer.storage` through
+  Vue threw (my first gen5 edit hit this; so does gen4/gen5's Super Shuckie time sync when the stats carry `time`).
+  It now reads `undefined` for them, as the 3DS store did (known-legacy-bugs #194).
+- known-legacy-bugs #192 widened to gens 5-6; ARCHITECTURE §3 note updated.
+- Verified: `npm run typecheck`; `npm run build`; `parity:drift` (only the known gen5 `load_all_settings` failure);
+  harness, Black smoke fixture and two variants: normal new game starts the clock, overlay up mid-intro starts it,
+  overlay up mid-run leaves it at 0, no page errors; gen3 and gen4 smoke fixtures: clock starts on the new game, no
+  page errors. No before/after pixel diff this time (the earlier baselines were deleted). Not run: the 3DS change (no
+  3DS fixture), gen2, Super Shuckie timer mode, a real game.
