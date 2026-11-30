@@ -272,12 +272,12 @@
     width: 42px;
 }
 
-/* In a battle the power, accuracy and PP cells hold the damage, its percent and the hits to KO (core/damage). */
-.gen-4 .g4movepool.damage_mode .g4mp_move { width: 136px; }
-.gen-4 .g4movepool.damage_mode .g4mp_category { width: 58px; }
-.gen-4 .g4movepool.damage_mode .g4mp_power { width: 70px; }
-.gen-4 .g4movepool.damage_mode .g4mp_accuracy { width: 86px; }
-.gen-4 .g4movepool.damage_mode .g4mp_pp { width: 66px; }
+/* In a battle the power, accuracy and PP cells hold the three columns the user picked (core/damage/fields.ts), and
+   the damage class cell is left out, so its width is shared between them. */
+.gen-4 .g4movepool.damage_mode .g4mp_move { width: 146px; }
+.gen-4 .g4movepool.damage_mode .g4mp_power { width: 90px; }
+.gen-4 .g4movepool.damage_mode .g4mp_accuracy { width: 90px; }
+.gen-4 .g4movepool.damage_mode .g4mp_pp { width: 90px; }
 .gen-4 .g4movepool.damage_mode tr:not(.g4movepool_header) .g4mp_move { font-size: 21px; white-space: nowrap; }
 .gen-4 .g4movepool.damage_mode tr:not(.g4movepool_header) .g4mp_power,
 .gen-4 .g4movepool.damage_mode tr:not(.g4movepool_header) .g4mp_accuracy,

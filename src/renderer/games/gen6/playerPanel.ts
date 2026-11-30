@@ -6,7 +6,9 @@
  */
 import { toDisplayString } from "vue";
 import type { FaultsNode } from "~/core/overlay/player/FaultsBox";
-import { koChildren, type MoveChild, type MoveNode, type MoveRow } from "~/core/overlay/player/MoveList";
+import { toDisplayString as moveText } from "vue";
+import { damageColumnChildren, damageColumnKey, type MoveChild, type MoveNode, type MoveRow } from "~/core/overlay/player/MoveList";
+import { DEFAULT_DAMAGE_FIELDS, damageColumnsOf, damageFieldHeader, type DamageField } from "~/core/damage/fields";
 import { playerMoveDamage } from "./damage";
 import type { PopupBoxLayout, PopupBoxProps } from "~/core/overlay/player/PopupBox";
 import type { ExpBarLayout, ExpBarTiming } from "~/core/overlay/player/ExpBar";
@@ -198,6 +200,8 @@ export interface MoveListData {
     /** Damage columns (core/damage) instead of power, accuracy and PP: in a battle with "Show Damage" on, once the
      *  calculator has an answer. */
     damage?: boolean;
+    /** What the three damage columns show (core/damage/fields.ts); default percent, hits to KO, PP. */
+    columns?: readonly DamageField[];
 }
 
 const typeIcon = (type: unknown) => `images/gen5/type-icons-circular/${String(type ?? "undefined").toLowerCase()}.webp`;
@@ -210,7 +214,7 @@ export function playerMoveList(vm: any): MoveListData {
     if (solo.present && known.length && allMovesOutOfPp(known.map((m: any) => m.pp))) {
         // Struggle: typeless in effect, power 50, never misses (as gens 4-5 show it).
         const struggle = playerMoveDamage(vm, ["Struggle"]);
-        return { damage: !!struggle, rows: [{ icon: typeIcon("curse"), name: "Struggle", power: 50, category: categoryIcon("Physical"), accuracy: "-%", pp: "-", damage: struggle?.[0] }, null, null, null] };
+        return { damage: !!struggle, columns: damageColumnsOf(vm), rows: [{ icon: typeIcon("curse"), name: "Struggle", power: 50, category: categoryIcon("Physical"), accuracy: "-%", pp: "-", damage: struggle?.[0] }, null, null, null] };
     }
     const damage = playerMoveDamage(vm, [0, 1, 2, 3].map((slot) => solo.moves[slot]?.name ?? null));
     const rows = [0, 1, 2, 3].map((slot): MoveRow | null => {
@@ -219,7 +223,7 @@ export function playerMoveList(vm: any): MoveListData {
         const shown = vm.moveFacts(move.name);
         return { icon: typeIcon(shown.type), name: move.name, power: shown.power, category: categoryIcon(shown.category), accuracy: `${shown.accuracy}%`, pp: move.pp, damage: damage?.[slot] };
     });
-    return { damage: !!damage, rows };
+    return { damage: !!damage, columns: damageColumnsOf(vm), rows };
 }
 
 const moveHeaders: MoveNode = { tag: "tr", class: "g4movepool_header", children: [
@@ -231,39 +235,43 @@ const moveHeaders: MoveNode = { tag: "tr", class: "g4movepool_header", children:
     { tag: "th", class: "align_right g4mp_pp", text: "PP" },
 ] };
 
-/** In a battle (`list.damage`): damage in HP, damage class, percent of the enemy's HP, hits to KO (core/damage). */
-const damageHeaders: MoveNode = { tag: "tr", class: "g4movepool_header", children: [
+/** In a battle (`list.damage`): the three columns the user picked (core/damage/fields.ts), no damage class. */
+const damageHeaders = (columns: readonly DamageField[]): MoveNode => ({ tag: "tr", class: "g4movepool_header", children: [
     { tag: "th", class: "align_center g4mp_type", text: "Type" },
     { tag: "th", class: "align_left g4mp_move", text: "Move" },
-    { tag: "th", class: "align_right g4mp_power", text: "Dmg." },
-    { tag: "th", class: "align_center g4mp_category", text: "DC" },
-    { tag: "th", class: "align_right g4mp_accuracy", text: "%" },
-    { tag: "th", class: "align_right g4mp_pp", text: "KO" },
-] };
+    ...DAMAGE_CELLS.map((cls, i): MoveNode => ({ tag: "th", class: `align_right ${cls}`, text: damageFieldHeader(columns[i]!) })),
+] });
+
+/** The three damage columns sit in the power, accuracy and PP cells (style.css `damage_mode` widens them). */
+const DAMAGE_CELLS = ["g4mp_power", "g4mp_accuracy", "g4mp_pp"] as const;
+const damageCells = (row: MoveRow, columns: readonly DamageField[]): MoveNode[] => DAMAGE_CELLS.map((cls, i) => ({
+    tag: "th", key: damageColumnKey(i, columns[i]!), class: `align_right ${cls}`, children: damageColumnChildren(columns[i]!, row.damage, {
+        power: [moveText(row.power)], accuracy: [moveText(row.accuracy)], pp: [moveText(row.pp)],
+    }),
+}));
 
 /** One table per move slot, laid out 1 2 / 3 4, at gen 5's places (the moveset zone scales them). The damage columns'
  *  widths are gen 5's `damage_mode` rules, which this overlay's sheet takes over with gen 5's style.css. */
 export function moveListLayout(list: MoveListData): MoveChild[] {
     return list.rows.map((row, i): MoveNode => {
         const slot = i + 1;
-        const dmg = list.damage ? row?.damage : undefined;
         return { tag: "table", key: slot, class: list.damage ? "posAbs g4movepool damage_mode" : "posAbs g4movepool", style: `top: ${slot <= 2 ? 900 : 986}px; left: ${slot % 2 == 1 ? 457 : 966}px;`,
             children: [{ tag: "tbody", children: [
-                slot <= 2 ? (list.damage ? damageHeaders : moveHeaders) : null,
+                slot <= 2 ? (list.damage ? damageHeaders(list.columns ?? DEFAULT_DAMAGE_FIELDS) : moveHeaders) : null,
                 row && { tag: "tr", children: [
                     { tag: "th", class: `align_left ${slot == 1 ? "g4mp_types" : "g4mp_type"}`, children: [
                         { tag: "img", class: "moveset_typeIcons centered-content dropshadow", src: row.icon },
                     ] },
                     { tag: "th", class: "align_left g4mp_move", text: row.name },
-                    list.damage ? { tag: "th", key: 2, class: "align_right g4mp_power", text: dmg?.hp ?? "—" }
-                        : { tag: "th", class: "align_right g4mp_power", text: row.power },
-                    { tag: "th", class: "align_right g4mp_category", children: [
-                        { tag: "img", class: "centered-content dropshadow", src: row.category },
-                    ] },
-                    list.damage ? { tag: "th", key: 3, class: "align_right g4mp_accuracy", text: dmg?.pct ?? "—" }
-                        : { tag: "th", class: "align_right g4mp_accuracy", text: row.accuracy },
-                    list.damage ? { tag: "th", key: 4, class: "align_right g4mp_pp", children: koChildren(dmg?.ko || "—") }
-                        : { tag: "th", class: "align_right g4mp_pp", text: row.pp },
+                    // In a battle the three columns the user picked, and no damage class (core/damage/fields.ts).
+                    ...(list.damage ? damageCells(row, list.columns ?? DEFAULT_DAMAGE_FIELDS) : [
+                        { tag: "th", class: "align_right g4mp_power", text: row.power },
+                        { tag: "th", class: "align_right g4mp_category", children: [
+                            { tag: "img", class: "centered-content dropshadow", src: row.category },
+                        ] },
+                        { tag: "th", class: "align_right g4mp_accuracy", text: row.accuracy },
+                        { tag: "th", class: "align_right g4mp_pp", text: row.pp },
+                    ]),
                 ] },
             ] }],
         };

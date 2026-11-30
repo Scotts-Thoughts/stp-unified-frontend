@@ -12,8 +12,8 @@
   "backgroundHue": "200",
   "backgroundTexture": "fire",
   "backgroundXOffset": "-79",
-  "backgroundBrightness": "73",
+  "backgroundBrightness": 94,
   "backgroundFlip": true,
-  "backgroundBlur": 0,
-  "backgroundContrast": 100
+  "backgroundBlur": 1,
+  "backgroundContrast": 131
 }

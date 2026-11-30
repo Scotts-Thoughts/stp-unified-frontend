@@ -402,9 +402,18 @@ Pokémon on a small line under its name. Out of a battle both look as before.
   (ability in force is `ability_temp`) with the party member's status and IVs. Screens: gens 1-4 read them (gen4 from
   `battle.flags.player_side` / `enemy_side`); **the gen 5 mapper has no screen flags**, so gen 5 never counts them.
   gen3's `weatherDenial` is a computed, not a method: calling it crashes the overlay in a battle.
-- Layout: gens 4-5 keep the six cells (`damage_mode` class narrows them); gens 1 and 3 reuse the power/accuracy/PP
-  cells with `damageCell`; gen2 swaps in `movesetDamage` / `movesetDamagePercent` / `movesetKo` and ignores its old
-  "damage ranges" setting in battle (that setting's own formula, `damage_calculation`, still drives it elsewhere). The
+- **The move list's three columns are the user's pick** (2026-11-30): `core/damage/fields.ts` lists the pieces (Damage %,
+  Damage (HP), Hits to KO, KO Chance, Accuracy, PP, Power; default Damage %, Hits to KO, PP) and their headers; the
+  "Damage Column 1/2/3" dropdowns under Show Damage are `core/settings/damageColumns.ts` (shown only while Show Damage
+  is on, next/previous shortcuts, not in presets). Saved as three plain strings, `damage_field_1..3` (gen1
+  `left_panel.damage_field_1..3`); an unknown value reads as that column's default. Each generation's `playerMoveList`
+  passes them as `list.columns`, and `MoveList.ts` `damageColumnChildren` fills a cell; the power, accuracy and PP
+  come from the generation, drawn as out of a battle. KO Chance is `koChanceText`: one hit that lands, no crit, from
+  the target's current HP. A cell's key is `damageColumnKey` (column + piece), so a new pick makes a new element.
+- Layout: gens 4-7 show Type, Move and the three columns, with no damage class cell in a battle (`damage_mode` shares
+  its width out); gens 1 and 3 reuse the power/accuracy/PP
+  cells with `damageCell`; gen2 swaps in `movesetDamage` / `movesetDamagePercent` / `movesetKo` (by position, whatever
+  they hold) and ignores its old "damage ranges" setting in battle (that setting's own formula, `damage_calculation`, still drives it elsewhere). The
   enemy line is `core/overlay/enemyMoveCell.ts`; each `style.css` sets `.ePkmnMoveStyle.withDamage`'s height to its row.
 - **The 3DS overlay (gens 6-7)**: `games/gen6/damage.ts` reads `vm.solo` (the player's battle record in battle) and the
   `vm.enemy_team` battle records (`readBattler`); the engine's gen is 7 when `module_id` is `gen7`. The 3DS mappers

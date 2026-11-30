@@ -4,7 +4,8 @@
 import { toDisplayString } from "vue";
 import type { FaultsNode } from "~/core/overlay/player/FaultsBox";
 import { toDisplayString as moveText } from "vue";
-import { koChildren, type MoveChild, type MoveNode, type MoveRow } from "~/core/overlay/player/MoveList";
+import { damageColumnChildren, damageColumnKey, type MoveChild, type MoveNode, type MoveRow } from "~/core/overlay/player/MoveList";
+import { DEFAULT_DAMAGE_FIELDS, damageColumnsOf, damageFieldHeader, type DamageField } from "~/core/damage/fields";
 import { playerMoveDamage } from "./damage";
 import type { PopupBoxLayout, PopupBoxProps } from "~/core/overlay/player/PopupBox";
 import { formatStage } from "~/core/logic/statFormat";
@@ -206,6 +207,8 @@ export interface MoveListData {
     items: readonly MoveItem[];
     /** Damage cells (core/damage) instead of power, accuracy and PP: in a battle, once the calculator has an answer. */
     damage?: boolean;
+    /** What the three damage cells show (core/damage/fields.ts); default percent, hits to KO, PP. */
+    columns?: readonly DamageField[];
     /** Struggle's damage (branches 1 and 2, in a battle). */
     struggleDamage?: MoveRow["damage"];
 }
@@ -226,15 +229,15 @@ export function playerMoveList(vm: any): MoveListData {
     }
     if (state != "Base Stats" && hasTeam() && outOfPp(team0)) {
         const struggle = playerMoveDamage(vm, ["Struggle"]);
-        return { shown, branch: 1, struggleAccuracy: vm.moveAccuracyDynamic("Struggle"), items: [], damage: !!struggle, struggleDamage: struggle?.[0] };
+        return { shown, branch: 1, struggleAccuracy: vm.moveAccuracyDynamic("Struggle"), items: [], damage: !!struggle, columns: damageColumnsOf(vm), struggleDamage: struggle?.[0] };
     }
     if (state == "Battle" && hasTeam() && outOfPp(battleMon)) {
         const struggle = playerMoveDamage(vm, ["Struggle"]);
-        return { shown, branch: 2, struggleAccuracy: vm.moveAccuracyDynamic("Struggle"), items: [], damage: !!struggle, struggleDamage: struggle?.[0] };
+        return { shown, branch: 2, struggleAccuracy: vm.moveAccuracyDynamic("Struggle"), items: [], damage: !!struggle, columns: damageColumnsOf(vm), struggleDamage: struggle?.[0] };
     }
     if (vm.starterString == "Ditto" && state == "Battle") {
         const damage = playerMoveDamage(vm, vm.pkmnMoves.map((x: string) => battleMon[x].value));
-        return { shown, branch: 3, damage: !!damage, items: vm.pkmnMoves.map((x: string, i: number): MoveItem => {
+        return { shown, branch: 3, damage: !!damage, columns: damageColumnsOf(vm), items: vm.pkmnMoves.map((x: string, i: number): MoveItem => {
             if (!(team0.level.value > 0 && battleMon[x].value != null)) return { slot: x, row: null };
             const move = battleMon[x].value;
             return { slot: x, row: {
@@ -249,7 +252,7 @@ export function playerMoveList(vm: any): MoveListData {
     }
     // In a battle the moves are the battler's (they are the party leader's, read the same way as the names).
     const damage = playerMoveDamage(vm, vm.pkmnMoves.map((x: string) => team0.level.value > 0 && team0[x].value != null ? vm.get_player_move(x) : null));
-    return { shown, branch: 4, damage: !!damage, items: vm.pkmnMoves.map((x: string, i: number): MoveItem => {
+    return { shown, branch: 4, damage: !!damage, columns: damageColumnsOf(vm), items: vm.pkmnMoves.map((x: string, i: number): MoveItem => {
         if (!(team0.level.value > 0 && team0[x].value != null)) return { slot: x, row: null };
         const move = vm.get_player_move(x);
         return { slot: x, row: {
@@ -264,13 +267,18 @@ export function playerMoveList(vm: any): MoveListData {
 }
 
 const percentSign: MoveNode = { tag: "span", class: "movesetPercentage", text: "%" };
-const moveCells = (slot: string, row: MoveRow, damage = false): MoveChild[] => damage ? [
-    // In a battle (core/damage): damage in HP, percent of the enemy's HP, hits to KO, in the power, accuracy and PP
-    // cells (`damageCell` moves and narrows them, style.css).
+const DAMAGE_CELLS = ["movePowerStyle", "moveAccuracyStyle", "movePPStyle"] as const;
+const DAMAGE_CELL_SLOTS = ["power", "acc", "pp"] as const;
+const moveCells = (slot: string, row: MoveRow, damage = false, columns: readonly DamageField[] = DEFAULT_DAMAGE_FIELDS): MoveChild[] => damage ? [
+    // In a battle (core/damage): the three columns the user picked (default percent of the enemy's HP, hits to KO, PP)
+    // in the power, accuracy and PP cells (`damageCell` moves and narrows them, style.css).
     { class: `movesetFontSize moveStyle ${slot}`, text: row.name },
-    { key: "dmg", class: `movesetSmallFontSize movePowerStyle movesetFontSize ${slot}power damageCell`, text: row.damage?.hp ?? "—" },
-    { key: "pct", class: `movesetSmallFontSize moveAccuracyStyle movesetFontSize ${slot}acc damageCell`, text: row.damage?.pct ?? "—" },
-    { key: "ko", class: `movesetSmallFontSize movePPStyle movesetFontSize ${slot}pp damageCell`, children: koChildren(row.damage?.ko || "—") },
+    ...DAMAGE_CELLS.map((cls, i): MoveNode => ({
+        key: damageColumnKey(i, columns[i]!), class: `movesetSmallFontSize ${cls} movesetFontSize ${slot}${DAMAGE_CELL_SLOTS[i]} damageCell`,
+        children: damageColumnChildren(columns[i]!, row.damage, {
+            power: [moveText(row.power)], accuracy: [moveText(row.accuracy), percentSign], pp: [moveText(row.pp)],
+        }),
+    })),
     { tag: "img", class: `movesetFontSize ${slot}icon`, src: row.icon },
 ] : [
     { class: `movesetFontSize moveStyle ${slot}`, text: row.name },
@@ -287,17 +295,19 @@ const moveCells = (slot: string, row: MoveRow, damage = false): MoveChild[] => d
  */
 export function moveListLayout(list: MoveListData): MoveChild[] {
     const dmg = list.damage == true;
+    const columns = list.columns ?? DEFAULT_DAMAGE_FIELDS;
+    const picked = columns.map(damageFieldHeader);
     const headers = dmg
-        ? ["Type", "Move", "Dmg.", "%", "KO", "Type", "Move", "Dmg.", "%", "KO"]
+        ? ["Type", "Move", ...picked, "Type", "Move", ...picked]
         : ["Type", "Move", "Pwr.", "Acc.", "PP", "Type", "Move", "Pwr.", "Acc.", "PP"];
     const struggle = list.branch == 1 || list.branch == 2;
     return [
         ...headers.map((text, i): MoveNode => ({ class: dmg ? `movesetLabel movesetLabelColumn${i + 1} damageLabel` : `movesetLabel movesetLabelColumn${i + 1}`, text })),
         { show: list.shown, id: "moveset", children: [{ key: list.branch, children: struggle
-            ? moveCells("move1", { name: "Struggle", power: "50", accuracy: list.struggleAccuracy, pp: "-", icon: "images/gen3/elements/type-icons/curse.webp", damage: list.struggleDamage }, dmg)
+            ? moveCells("move1", { name: "Struggle", power: "50", accuracy: list.struggleAccuracy, pp: "-", icon: "images/gen3/elements/type-icons/curse.webp", damage: list.struggleDamage }, dmg, columns)
             : list.items.map((item): MoveNode => ({
                 key: list.branch == 0 ? item.key as MoveNode["key"] : undefined,
-                children: [item.row && { children: moveCells(item.slot, item.row, dmg) }],
+                children: [item.row && { children: moveCells(item.slot, item.row, dmg, columns) }],
             })),
         }] },
     ];

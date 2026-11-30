@@ -17,6 +17,8 @@ import { GameHookProperty } from "~/packages/gameHookMapperClient";
 import { MoveList, type MoveRow } from "~/core/overlay/player/MoveList";
 import { moveListLayout, type MoveListData } from "~/games/gen1/playerPanel";
 import { playerMoveDamage } from "~/games/gen1/damage";
+import { damageColumnsOf } from "~/core/damage/fields";
+import { useOverlaySettingsStore } from "~/stores/useOverlaySettingsStore";
 
 /** Moves whose damage is fixed or stored rather than worked out from power (gen1 data spellings). */
 const FIXED_DAMAGE_MOVES = new Set(["Seismic Toss", "Night Shade", "SonicBoom", "Dragon Rage", "Super Fang", "Psywave", "Counter", "Bide"]);
@@ -114,7 +116,7 @@ export default defineComponent({
             const enemy = this.game_properties.battle.enemyPokemon;
             if (this.struggle_check) {
                 const struggle = playerMoveDamage(this.game_properties, this.meta, ["Struggle"]);
-                return { shown, rows: [], damage: !!struggle, struggleDamage: struggle?.[0], struggle: {
+                return { shown, rows: [], damage: !!struggle, columns: damageColumnsOf(useOverlaySettingsStore().left_panel), struggleDamage: struggle?.[0], struggle: {
                     power: this.type_effectiveness(this.dynamic_mon, 'move1', enemy, true) || "-",
                     accuracy: this.accuracy_text(this.moveAccuracyEvasionDynamic('Struggle')),
                 } };
@@ -139,7 +141,7 @@ export default defineComponent({
                     damage: damage?.[i],
                 };
             });
-            return { shown, struggle: null, rows, damage: !!damage };
+            return { shown, struggle: null, rows, damage: !!damage, columns: damageColumnsOf(useOverlaySettingsStore().left_panel) };
         },
     },
     methods: {

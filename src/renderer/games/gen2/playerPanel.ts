@@ -4,7 +4,8 @@
 import { toDisplayString } from "vue";
 import type { FaultsNode } from "~/core/overlay/player/FaultsBox";
 import { toDisplayString as moveText } from "vue";
-import { koChildren, type MoveDamageText, type MoveChild, type MoveNode } from "~/core/overlay/player/MoveList";
+import { damageColumnChildren, damageColumnKey, type MoveDamageText, type MoveChild, type MoveNode } from "~/core/overlay/player/MoveList";
+import { DEFAULT_DAMAGE_FIELDS, damageColumnsOf, damageFieldHeader, type DamageField } from "~/core/damage/fields";
 import { playerMoveDamage } from "./damage";
 import type { PopupBoxLayout, PopupBoxProps } from "~/core/overlay/player/PopupBox";
 import { allMovesOutOfPp } from "~/core/logic/struggle";
@@ -193,6 +194,8 @@ export interface MoveListData {
      * formula, `damage_calculation`, removed 2026-11-27.)
      */
     damage?: boolean;
+    /** What the three columns show in a battle (core/damage/fields.ts); default percent, hits to KO, PP. */
+    columns?: readonly DamageField[];
     /** move1..move4; `null`: no move in the slot (`s1[move].value` is empty). Out of PP: Struggle, then three `null`s. */
     rows: readonly (MoveSlot | null)[];
 }
@@ -228,7 +231,7 @@ export function playerMoveList(vm: any): MoveListData {
         : s1[move + "pp"].value);
     if (allMovesOutOfPp(pps)) {
         const struggle = playerMoveDamage(vm, ["Struggle"]);
-        return { damage: !!struggle, rows: [{ ...struggleSlot(vm, battle), damage: struggle?.[0] }, null, null, null] };
+        return { damage: !!struggle, columns: damageColumnsOf(vm), rows: [{ ...struggleSlot(vm, battle), damage: struggle?.[0] }, null, null, null] };
     }
     const engine = playerMoveDamage(vm, vm.pkmnMoves.map((move: string) => battleMon[move].value != null ? vm.move_name(vm.camelCase(battleMon[move].value)) : null));
     const rows = vm.pkmnMoves.map((move: string): MoveSlot | null => {
@@ -255,8 +258,12 @@ export function playerMoveList(vm: any): MoveListData {
         slot.damage = engine?.[vm.pkmnMoves.indexOf(move)];
         return slot;
     });
-    return { damage: !!engine, rows };
+    return { damage: !!engine, columns: damageColumnsOf(vm), rows };
 }
+
+/** The damage columns' cells and their headers' left edges (style.css sizes the cells). */
+const DAMAGE_CELLS = ["movesetDamage", "movesetDamagePercent", "movesetKo"] as const;
+const DAMAGE_HEADER_LEFT = [200, 278, 314] as const;
 
 /** The cell on screen: the overworld copy is the `v-if` branch (key 0), the battle copy the `v-else(-if)` (key 1). */
 const shownCopy = (row: MoveSlot, text: unknown): MoveChild =>
@@ -266,11 +273,9 @@ export const moveListLayout = {
     /** The column headers (Title Case like the movepool's), in `.resetsContainer` beside the faults labels. */
     headers: (list: MoveListData): MoveChild[] => list.damage ? [
         { class: "timerTitle moves_header", text: "Move" },
-        { key: "damage", children: [
-            { class: "timerTitle moves_header", style: "left: 200px;", text: "Dmg." },
-            { class: "timerTitle moves_header", style: "left: 278px;", text: "%" },
-            { class: "timerTitle moves_header", style: "left: 314px;", text: "KO" },
-        ] },
+        { key: "damage", children: DAMAGE_HEADER_LEFT.map((left, i): MoveNode => ({
+            class: "timerTitle moves_header", style: `left: ${left}px;`, text: damageFieldHeader((list.columns ?? DEFAULT_DAMAGE_FIELDS)[i]!),
+        })) },
     ] : [
         { class: "timerTitle moves_header", text: "Move" },
         { children: [
@@ -288,9 +293,13 @@ export const moveListLayout = {
                 { tag: "img", show: row.battle, class: "movesetIcon", src: row.battleIcon },
             ] },
             { tag: "th", class: "movesetName damageName", children: [shownCopy(row, row.name)] },
-            { tag: "th", key: "dmg", class: "movesetDamage", text: row.damage?.hp ?? "—" },
-            { tag: "th", key: "pct", class: "movesetDamagePercent", text: row.damage?.pct ?? "—" },
-            { tag: "th", key: "ko", class: "movesetKo", children: koChildren(row.damage?.ko || "—") },
+            // The three columns the user picked (core/damage/fields.ts), in the same three cells whatever they hold.
+            ...DAMAGE_CELLS.map((cls, i): MoveNode => {
+                const field = (list.columns ?? DEFAULT_DAMAGE_FIELDS)[i]!;
+                return { tag: "th", key: damageColumnKey(i, field), class: cls, children: damageColumnChildren(field, row.damage, {
+                    power: [moveText(row.power)], accuracy: [moveText(row.accuracy)], pp: [moveText(row.pp)],
+                }) };
+            }),
         ] };
         const power = (cls: string): MoveNode => ({ key: row.powerKey as MoveNode["key"], class: cls, text: row.power });
         return { tag: "tr", children: [

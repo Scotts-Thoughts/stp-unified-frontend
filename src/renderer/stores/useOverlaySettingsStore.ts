@@ -149,6 +149,10 @@ function defaultOverlaySettings() {
 				},
 				/** "Show Damage": damage, percent and hits to KO in battle (core/damage); off, power/accuracy/PP. */
 				show_damage: true as boolean,
+				/** The move list's three columns in a battle (core/damage/fields.ts, core/settings/damageColumns.ts). */
+				damage_field_1: "pct" as string,
+				damage_field_2: "ko" as string,
+				damage_field_3: "pp" as string,
 			},
 			pop_ups: {
 				enabled: true as boolean,

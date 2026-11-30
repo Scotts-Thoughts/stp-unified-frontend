@@ -1,3 +1,4 @@
+import type { DamageField } from "~/core/damage/fields";
 import { createCommentVNode, defineComponent, h, toDisplayString, vShow, withDirectives, type PropType, type VNode } from "vue";
 
 /**
@@ -32,7 +33,35 @@ export interface MoveDamageText {
     pct: string;
     /** "2HKO" or "2HKO 56%": `koParts` splits off the chance, which is drawn smaller. */
     ko: string;
+    /** The chance one hit KOs: "37%". */
+    koChance?: string;
 }
+
+/** A move's power, accuracy and PP as the generation draws them out of a battle (a damage column can show them). */
+export interface PlainMoveCells {
+    power: MoveChild[];
+    accuracy: MoveChild[];
+    pp: MoveChild[];
+}
+
+/**
+ * What one of the three damage columns shows for a move (the user's pick, core/damage/fields.ts). The power, accuracy
+ * and PP come from the generation, which draws them as it does out of a battle.
+ */
+export function damageColumnChildren(field: DamageField, damage: MoveDamageText | null | undefined, plain: PlainMoveCells): MoveChild[] {
+    switch (field) {
+        case "hp": return [damage?.hp ?? "—"];
+        case "pct": return [damage?.pct ?? "—"];
+        case "ko": return koChildren(damage?.ko || "—");
+        case "ko_chance": return [damage?.koChance ?? "—"];
+        case "accuracy": return plain.accuracy;
+        case "pp": return plain.pp;
+        case "power": return plain.power;
+    }
+}
+
+/** A damage column cell's key: a new pick makes a new element (and never meets an out-of-battle cell's key). */
+export const damageColumnKey = (column: number, field: DamageField): string => `dmg${column}-${field}`;
 
 /** "2HKO 56%" → ["2HKO", "56%"]; "2HKO" → ["2HKO", null]. */
 export function koParts(ko: string | null | undefined): [string, string | null] {

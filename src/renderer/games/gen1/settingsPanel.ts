@@ -1,4 +1,5 @@
 import { textures } from "~/data/textures";
+import { damageColumnControls } from "~/core/settings/damageColumns";
 import PokeData from "~/logic/PokeData";
 import { RightPanelMode } from "~/stores/types/RightPanelMode";
 import { SplitsMode } from "~/stores/types/SplitsMode";
@@ -378,10 +379,12 @@ export function gen1SettingsPanel(properties: () => any = () => undefined): Sett
                     title: "A gauge under each stat in the regular stats view: one pill per vitamin, then a bar up to the most stat experience a stat can hold.",
                 }),
                 flag("display.show_damage", "Show Damage", () => settings().left_panel, "show_damage", {
-                    title: "In a battle: each move's damage, its percent of the target's HP and the hits to KO (yours in the move list, the enemy's in the enemy panel). Off: power, accuracy and PP, as before.",
+                    title: "In a battle: your move list shows the three columns picked below (default: percent of the target's HP, hits to KO, PP), and the enemy panel shows each enemy move's percent and hits to KO. Off: power, accuracy and PP, as before.",
                     // A streaming choice, not part of a Pokémon's look: not saved in presets.
                     preset: false,
                 }),
+                // What the move list's three columns show in a battle (core/settings/damageColumns.ts).
+                ...damageColumnControls(() => settings().left_panel),
                 flag("display.webcam_mode", "Webcam Mode", () => settings().right_panel, "webcam_mode", {
                     title: "Keeps the right panel above the bottom right corner, to leave room for a webcam.",
                     // A streaming setup, not part of a Pokémon's look: not saved in presets.

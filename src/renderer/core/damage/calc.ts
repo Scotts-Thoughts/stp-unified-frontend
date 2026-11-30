@@ -177,12 +177,15 @@ export interface MoveDamage {
     /** Hits that land needed to KO from the target's current HP, no crits, held berries counted: "2HKO",
      *  "2HKO 56%" when the second hit only sometimes does it, "" when it doesn't or can't. */
     ko: string;
+    /** The chance one hit that lands KOs from the target's current HP, no crits: "37%", "100%", "0%"; "—" for no
+     *  damage. A move-list column the user can pick (core/damage/fields.ts). */
+    koChance: string;
     /** Only the percent, for the enemy panel's narrow cells: "41–49%", "Immune", or "". */
     short: string;
     result: DamageResult | null;
 }
 
-const NO_DAMAGE: MoveDamage = { hp: "—", pct: "—", ko: "", short: "", result: null };
+const NO_DAMAGE: MoveDamage = { hp: "—", pct: "—", ko: "", koChance: "—", short: "", result: null };
 const DASH = "–";
 
 /** Whole-number percent: rounded, so 41.2 → 41, 49.6 → 50. */
@@ -209,11 +212,24 @@ export function koText(r: DamageResult, hp: number, startFull: boolean): string 
     return `${name} ${Math.max(1, Math.round(first.chance * 100))}%`;
 }
 
+/**
+ * The chance one hit KOs from the target's current HP ("KO Chance"), counted as `koText` counts: the hit lands, no
+ * critical hit, a healing berry counted. Never "0%" for a chance there is, never "100%" for one short of certain.
+ */
+export function koChanceText(r: DamageResult, hp: number, startFull: boolean): string {
+    if (r.kind === "ohko") return "100%";
+    const sure: DamageResult = { ...r, hitChance: 1, critChance: 0, crit: undefined };
+    const chance = koChances(sure, Math.max(1, hp), 1, startFull)[0]?.chance ?? 0;
+    if (chance <= 0) return "0%";
+    if (chance >= 1) return "100%";
+    return `${Math.min(99, Math.max(1, Math.round(chance * 100)))}%`;
+}
+
 export function describe(r: DamageResult, defender: BattlerState): MoveDamage {
     if (r.kind === "none" || r.kind === "reflect") return { ...NO_DAMAGE, result: r };
     // "Immune" doesn't fit the move lists' percent columns; "0%" says it there, the enemy panel's line has room.
-    if (r.kind === "immune") return { hp: "0", pct: "0%", ko: "", short: "Immune", result: r };
-    if (r.kind === "ohko") return { hp: "OHKO", pct: "100%", ko: "OHKO", short: "OHKO", result: r };
+    if (r.kind === "immune") return { hp: "0", pct: "0%", ko: "", koChance: "0%", short: "Immune", result: r };
+    if (r.kind === "ohko") return { hp: "OHKO", pct: "100%", ko: "OHKO", koChance: "100%", short: "OHKO", result: r };
     const min = r.hits?.totalMin ?? r.min;
     const max = r.hits?.totalMax ?? r.max;
     if (max <= 0) return { ...NO_DAMAGE, result: r };
@@ -224,6 +240,7 @@ export function describe(r: DamageResult, defender: BattlerState): MoveDamage {
         hp: min === max ? `${min}` : `${min}${DASH}${max}`,
         pct,
         ko: koText(r, defender.currentHp, defender.currentHp >= defender.stats.hp),
+        koChance: koChanceText(r, defender.currentHp, defender.currentHp >= defender.stats.hp),
         short: pct,
         result: r,
     };

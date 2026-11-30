@@ -1,4 +1,5 @@
 import { manualNewRun } from "~/core/logic/newRunGuard";
+import { damageColumnControls } from "~/core/settings/damageColumns";
 import { IV_MODE } from "~/core/logic/starterIvs";
 import { abilityLabel } from "~/core/settings/abilityLabel";
 import { rightPanelLayoutControls } from "~/core/settings/rightPanelLayout";
@@ -401,10 +402,12 @@ export function gen5SettingsPanel(vm: any): SettingsPanelSpec {
                     title: "A gauge under each stat in the regular stats view: one pill per vitamin, then a bar up to the most EVs a stat can hold.",
                 }),
                 flag(vm, "display.show_damage", "Show Damage", "show_damage", {
-                    title: "In a battle: each move's damage, its percent of the target's HP and the hits to KO (yours in the move list, the enemy's in the enemy panel). Off: power, accuracy and PP, as before.",
+                    title: "In a battle: your move list shows the three columns picked below (default: percent of the target's HP, hits to KO, PP), and the enemy panel shows each enemy move's percent and hits to KO. Off: power, accuracy and PP, as before.",
                     // A streaming choice, not part of a Pokémon's look: not saved in presets.
                     preset: false,
                 }),
+                // What the move list's three columns show in a battle (core/settings/damageColumns.ts).
+                ...damageColumnControls(() => vm),
                 flag(vm, "display.send_out_order", "Predicted Send-Out Order", "send_out_order"),
                 // Historical, Webcam or Secondary Screen (core/logic/secondScreen.ts); the old Webcam Mode and Second
                 // Screen Mode actions kept.

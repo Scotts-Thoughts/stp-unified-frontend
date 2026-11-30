@@ -1021,6 +1021,10 @@ export default defineComponent({
             show_ev_gauge:       MyStorage['show_ev_gauge']       ?? true,
             // "Show Damage" (core/damage): damage, percent and hits to KO in battle, on by default.
             show_damage:         MyStorage['show_damage']         ?? true,
+            // The move list's three columns in a battle (core/damage/fields.ts).
+            damage_field_1:      MyStorage['damage_field_1']      ?? "pct",
+            damage_field_2:      MyStorage['damage_field_2']      ?? "ko",
+            damage_field_3:      MyStorage['damage_field_3']      ?? "pp",
             // Webcam Mode (core/logic/webcamMode.ts): the right panel leaves the bottom right corner free.
             webcam_mode:         MyStorage['webcam_mode']         ?? false,
             // The trainer the "Trainers" right panel previews (a trainer-table id), and the picker's search text.
@@ -1147,6 +1151,9 @@ export default defineComponent({
                 "send_out_order",
                 "show_ev_gauge",
                 "show_damage",
+                "damage_field_1",
+                "damage_field_2",
+                "damage_field_3",
                 "webcam_mode",
                 "examined_trainer",
                 "no_counters",

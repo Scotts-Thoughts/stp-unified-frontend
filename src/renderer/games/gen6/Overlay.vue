@@ -257,6 +257,7 @@ function addToOffset(offset, ms) {
 /** Plain settings, saved under their own names in the generation's section. */
 const SAVED_SETTINGS = [
     "selected_game", "show_advanced_settings", "refilming_mode", "testRun", "right_ui", "show_wild_battles", "show_ev_gauge", "show_damage",
+    "damage_field_1", "damage_field_2", "damage_field_3",
     "show_nature_changes", "show_tutor_moves", "previous_label", "current_label", "previous_splits", "previous_splits_source",
     "current_splits", "toggle_compare_splits", "automatic_post_battle_splits", "unobtainable_moves_toggle", "banned_hidden_power",
     "shuckie_timer", "shuckie_counters", "stats_setting", "timer_startTimeOffset", "run_complete", "simple_data", "simple_data_str",
@@ -324,6 +325,10 @@ export default defineComponent({
             show_ev_gauge: MyStorage.show_ev_gauge ?? true,
             // "Show Damage" (core/damage): damage, percent and hits to KO in battle, on by default.
             show_damage: MyStorage.show_damage ?? true,
+            // The move list's three columns in a battle (core/damage/fields.ts).
+            damage_field_1: MyStorage.damage_field_1 ?? "pct",
+            damage_field_2: MyStorage.damage_field_2 ?? "ko",
+            damage_field_3: MyStorage.damage_field_3 ?? "pp",
             show_nature_changes: MyStorage.show_nature_changes ?? true,
             show_tutor_moves: MyStorage.show_tutor_moves ?? true,
             stats_setting: MyStorage.stats_setting ?? "Automatic",

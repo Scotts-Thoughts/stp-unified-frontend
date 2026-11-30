@@ -4,7 +4,8 @@
 import { toDisplayString } from "vue";
 import type { FaultsNode } from "~/core/overlay/player/FaultsBox";
 import { toDisplayString as moveText } from "vue";
-import { koChildren, type MoveChild, type MoveNode, type MoveRow } from "~/core/overlay/player/MoveList";
+import { damageColumnChildren, damageColumnKey, type MoveChild, type MoveNode, type MoveRow } from "~/core/overlay/player/MoveList";
+import { DEFAULT_DAMAGE_FIELDS, damageColumnsOf, damageFieldHeader, type DamageField } from "~/core/damage/fields";
 import { playerMoveDamage } from "./damage";
 import type { PopupBoxLayout, PopupBoxProps } from "~/core/overlay/player/PopupBox";
 import { allMovesOutOfPp } from "~/core/logic/struggle";
@@ -155,6 +156,8 @@ export interface MoveListData {
     battle: boolean;
     /** Damage columns (core/damage) instead of power, accuracy and PP: in a battle, once the calculator has an answer. */
     damage: boolean;
+    /** What the three damage columns show (core/damage/fields.ts); default percent, hits to KO, PP. */
+    columns?: readonly DamageField[];
     /** Slots 1-4; `null`: no move in the slot. Every move out of PP: Struggle in slot 1, then three `null`s. */
     rows: readonly (MoveRow | null)[];
 }
@@ -185,7 +188,7 @@ export function playerMoveList(vm: any): MoveListData {
     const known = [1, 2, 3, 4].filter((slot) => vm.getMoveObject(slot)?.move.value != null);
     if (allMovesOutOfPp(known.map((slot) => vm.getPP(slot)))) {
         const struggle = playerMoveDamage(vm, ["Struggle"]);
-        return { battle, damage: !!struggle, rows: [{ ...struggleRow(vm), damage: struggle?.[0] }, null, null, null] };
+        return { battle, damage: !!struggle, columns: damageColumnsOf(vm), rows: [{ ...struggleRow(vm), damage: struggle?.[0] }, null, null, null] };
     }
     const damage = playerMoveDamage(vm, [1, 2, 3, 4].map((slot) => vm.getMove(slot)));
     const rows = [1, 2, 3, 4].map((slot): MoveRow | null => {
@@ -199,7 +202,7 @@ export function playerMoveList(vm: any): MoveListData {
         const accuracy = `${moveText(vm.getAccuracy(vm.platinum_moves[move]?.Accuracy, move))}%`;
         return { icon, name: move, power, category, accuracy, pp: vm.getPP(slot), damage: damage?.[slot - 1] };
     });
-    return { battle, damage: !!damage, rows };
+    return { battle, damage: !!damage, columns: damageColumnsOf(vm), rows };
 }
 
 /** The column headers, on the top row's two tables. */
@@ -212,41 +215,42 @@ const moveHeaders: MoveNode = { tag: "tr", class: "g4movepool_header", children:
     { tag: "th", class: "align_right g4mp_pp", text: "PP" },
 ] };
 
-/** In a battle (`list.damage`): damage in HP, damage class, percent of the enemy's HP, hits to KO (core/damage). */
-const damageHeaders: MoveNode = { tag: "tr", class: "g4movepool_header", children: [
+/** In a battle (`list.damage`): the three columns the user picked (core/damage/fields.ts), no damage class. */
+const damageHeaders = (columns: readonly DamageField[]): MoveNode => ({ tag: "tr", class: "g4movepool_header", children: [
     { tag: "th", class: "align_center g4mp_type", text: "Type" },
     { tag: "th", class: "align_left g4mp_move", text: "Move" },
-    { tag: "th", class: "align_right g4mp_power", text: "Dmg." },
-    { tag: "th", class: "align_center g4mp_category", text: "DC" },
-    { tag: "th", class: "align_right g4mp_accuracy", text: "%" },
-    { tag: "th", class: "align_right g4mp_pp", text: "KO" },
-] };
+    ...DAMAGE_CELLS.map((cls, i): MoveNode => ({ tag: "th", class: `align_right ${cls}`, text: damageFieldHeader(columns[i]!) })),
+] });
+
+/** The three damage columns sit in the power, accuracy and PP cells (style.css `damage_mode` widens them). */
+const DAMAGE_CELLS = ["g4mp_power", "g4mp_accuracy", "g4mp_pp"] as const;
+const damageCells = (row: MoveRow, columns: readonly DamageField[]): MoveNode[] => DAMAGE_CELLS.map((cls, i) => ({
+    tag: "th", key: damageColumnKey(i, columns[i]!), class: `align_right ${cls}`, children: damageColumnChildren(columns[i]!, row.damage, {
+        power: [moveText(row.power)], accuracy: [moveText(row.accuracy)], pp: [moveText(row.pp)],
+    }),
+}));
 
 /** One table per move slot, laid out 1 2 / 3 4; slot 1's type cell says g4mp_types (sic, no rule matches it). */
 export function moveListLayout(list: MoveListData): MoveChild[] {
     return list.rows.map((row, i): MoveNode => {
         const slot = i + 1;
-        const dmg = list.damage ? row?.damage : undefined;
         return { tag: "table", class: list.damage ? "posAbs g4movepool damage_mode" : "posAbs g4movepool", style: `top: ${slot <= 2 ? 900 : 986}px; left: ${slot % 2 == 1 ? 457 : 966}px;`,
             children: [{ tag: "tbody", children: [
-                slot <= 2 ? (list.damage ? damageHeaders : moveHeaders) : null,
+                slot <= 2 ? (list.damage ? damageHeaders(list.columns ?? DEFAULT_DAMAGE_FIELDS) : moveHeaders) : null,
                 row && { tag: "tr", children: [
                     { tag: "th", class: slot == 1 ? "align_left g4mp_types" : "align_left g4mp_type", children: [
                         { tag: "img", class: "moveset_typeIcons centered-content dropshadow", src: row.icon },
                     ] },
                     { tag: "th", class: "align_left g4mp_move", text: row.name },
-                    list.damage
-                        ? { tag: "th", key: 2, class: "align_right g4mp_power", text: dmg?.hp ?? "—" }
-                        : { tag: "th", key: list.battle ? 0 : 1, class: "align_right g4mp_power", text: row.power },
-                    { tag: "th", class: "align_right g4mp_category", children: [
-                        { tag: "img", class: "centered-content dropshadow", src: row.category },
-                    ] },
-                    list.damage
-                        ? { tag: "th", key: 3, class: "align_right g4mp_accuracy", text: dmg?.pct ?? "—" }
-                        : { tag: "th", class: "align_right g4mp_accuracy", text: row.accuracy },
-                    list.damage
-                        ? { tag: "th", key: 4, class: "align_right g4mp_pp", children: koChildren(dmg?.ko || "—") }
-                        : { tag: "th", class: "align_right g4mp_pp", text: row.pp },
+                    // In a battle the three columns the user picked, and no damage class (core/damage/fields.ts).
+                    ...(list.damage ? damageCells(row, list.columns ?? DEFAULT_DAMAGE_FIELDS) : [
+                        { tag: "th", key: list.battle ? 0 : 1, class: "align_right g4mp_power", text: row.power },
+                        { tag: "th", class: "align_right g4mp_category", children: [
+                            { tag: "img", class: "centered-content dropshadow", src: row.category },
+                        ] },
+                        { tag: "th", class: "align_right g4mp_accuracy", text: row.accuracy },
+                        { tag: "th", class: "align_right g4mp_pp", text: row.pp },
+                    ]),
                 ] },
             ] }],
         };
