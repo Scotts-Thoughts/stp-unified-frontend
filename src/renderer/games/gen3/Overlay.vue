@@ -129,8 +129,7 @@
             <div class="nature">{{ pkmnNature }}</div>
             <div class="friendship">{{ friendship_row.value }}</div>
             <div class="ability">{{ pkmnAbility }}</div>
-            <div class="heldItemStyle heldItem">{{
-                nullToSpace(camelCase(game.properties.player.team[0].itemHeld.value)) }}</div>
+            <div class="heldItemStyle heldItem">{{ steady_held_item }}</div>
             <div class="statsContainer" id="stats">
                 <div class="growthRate">{{pkmnGrowthRate}}</div>
                 <!--------- BADGE BOOST ICONS ---------------------------------------------------------------------------------------------------------------------->
@@ -477,6 +476,7 @@ import { speedColorClass, speedLabel, speedLabelOrder, speedOrder } from "~/core
 import { ENEMY_ROW_ART, enemyTeamLayout, enemyTeamView, previewTrainer, trainerPickerOptions, trainerPreviewView } from "./enemyPanel";
 import { isTwoTrainerBattle } from "../../core/logic/twoTrainerBattle";
 import { readRightPanelMode, rightPanelModeMixin } from "~/core/overlay/rightPanelMode";
+import { steadyHeldItemMixin } from "~/core/overlay/steadyHeldItem";
 import { soloStyleCopyMixin } from "~/core/overlay/soloStyleCopyMixin";
 import { searchTrainers } from "~/core/logic/trainerPreview";
 import { splitDiffColor, splitsHead } from "~/core/overlay/splitsView";
@@ -556,7 +556,7 @@ function savedStatArrangement() {
 }
 
 export default defineComponent({
-    mixins: [enemySpriteStyleMixin({ enemySpriteScaleManager }), formattersMixin, naturesMixin, manualIvsMixin, speciesArtMixin, overlayCommonMixin, battleMathMixin, rightPanelModeMixin("right_panel"), soloStyleCopyMixin(MyStorage)],
+    mixins: [enemySpriteStyleMixin({ enemySpriteScaleManager }), formattersMixin, naturesMixin, manualIvsMixin, speciesArtMixin, overlayCommonMixin, battleMathMixin, rightPanelModeMixin("right_panel"), steadyHeldItemMixin(vm => vm.nullToSpace(vm.camelCase(vm.game.properties.player.team[0].itemHeld.value))), soloStyleCopyMixin(MyStorage)],
     components: {
         ClockFrame,
         FaultsBox,
@@ -1022,7 +1022,7 @@ export default defineComponent({
             // "Show Damage" (core/damage): damage, percent and hits to KO in battle, on by default.
             show_damage:         MyStorage['show_damage']         ?? true,
             // The move list's three columns in a battle (core/damage/fields.ts).
-            damage_field_1:      MyStorage['damage_field_1']      ?? "pct",
+            damage_field_1:      MyStorage['damage_field_1']      ?? "none",
             damage_field_2:      MyStorage['damage_field_2']      ?? "ko",
             damage_field_3:      MyStorage['damage_field_3']      ?? "pp",
             // Webcam Mode (core/logic/webcamMode.ts): the right panel leaves the bottom right corner free.

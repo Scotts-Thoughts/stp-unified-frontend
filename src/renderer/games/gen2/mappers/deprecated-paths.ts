@@ -72,6 +72,8 @@ export const GEN2_DEPRECATED_READS: readonly string[] = [
     "events.beat_elite_four",
     "events.elm_called_about_stolen_pokemon",
     "events.rare_candies",
+    // The Events panel's story flags: added to both DEPRECATED gen2 mappers by hand (2026-11-30).
+    "events.key_events",
     "gameClock.day",
     "gameTime.frames",
     "gameTime.hours",

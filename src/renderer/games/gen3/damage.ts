@@ -4,7 +4,7 @@
  * player's badges boost its stats in the engine (the engine's `badges.ts`).
  * An enemy that isn't out is the trainer table's Pokémon (`enemyTrainer`, the panel's own data) with its HP now.
  */
-import { badgeIds, moveDamages, type FieldInput, type MonInput, type MoveDamage } from "~/core/damage/calc";
+import { badgeIds, heldOverFaint, moveDamages, newHeldDamage, type FieldInput, type MonInput, type MoveDamage } from "~/core/damage/calc";
 import { damageData } from "~/core/damage/data";
 import { readMon, readTableMon, val, type MonPaths } from "~/core/damage/mapperMon";
 
@@ -55,15 +55,18 @@ function enemy(vm: any, x: number, table?: any): MonInput | null {
     return { ...fromTable, ...flags, hp: Number.isFinite(hp) ? hp : null };
 }
 
+/** The list's last damage, held while the enemy out has fainted (calc.ts `heldOverFaint`). */
+const held = newHeldDamage();
+
 /** The player's moves against the enemy out, slots 1-4. */
 export function playerMoveDamage(vm: any, moves: readonly (string | null | undefined)[]): (MoveDamage | null)[] | null {
-    if (!damageShown(vm)) return null;
+    if (!damageShown(vm)) { held.result = null; return null; }
     const f = field(vm);
     const data = damageData(f.game);
     const me = player(vm);
     const them = enemy(vm, Number(val(vm.game.properties.battle.enemyPokemon?.partyPos)) || 0);
-    if (!data || !me || !them) return null;
-    return moveDamages(data, f, me, them, moves);
+    if (!data || !me) return null;
+    return heldOverFaint(held, them, (out) => moveDamages(data, f, me, out, moves));
 }
 
 /** Party slot `x`'s moves against the player's Pokémon out (the enemy panel); `table` is its trainer table entry. */

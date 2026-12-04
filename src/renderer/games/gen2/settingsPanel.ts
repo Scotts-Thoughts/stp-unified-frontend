@@ -15,7 +15,7 @@ import { openScreenshotsFolder } from "~/core/screenshot/screenshot";
  * template control did, so watchers and saving behave as they always did. The pieces that stay as
  * markup in Overlay.vue are the `slot` controls: the backport importer, the Pokemon Editor (with the
  * DV editor and the recalculator), the dev-only style tools, the DV readout and the manual DV fields
- * (the manual-DV harness drives them by class), and the Rare Candies tracker.
+ * (the manual-DV harness drives them by class), and the Events tracker (Rare Candies and story flags).
  */
 
 // [field, location - species] per forced HM-user encounter box, in the order the old table listed them.
@@ -324,7 +324,7 @@ export function gen2SettingsPanel(vm: any): SettingsPanelSpec {
                 flag(vm, "display.repel_counter", "Show Repel Counter", "repel_counter"),
             ],
         },
-        { title: "Rare Candies", controls: [{ kind: "slot", id: "slot.rare_candies", slot: "rareCandies" }] },
+        { title: "Events", controls: [{ kind: "slot", id: "slot.rare_candies", slot: "rareCandies" }] },
         {
             title: "Pokemon Image",
             heading: "Pokémon Image",

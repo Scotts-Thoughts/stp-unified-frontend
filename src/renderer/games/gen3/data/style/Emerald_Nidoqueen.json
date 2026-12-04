@@ -1,5 +1,5 @@
 {
-  "overlay_color": "#668eb2",
+  "overlay_color": "#a040a0",
   "backgroundFlip": true,
   "backgroundScale": "126",
   "backgroundContrast": "131",
@@ -13,5 +13,7 @@
   "pkmn_ability": "Poison Point",
   "attempt_number": 2,
   "finished_run_count": 2,
-  "backgroundTexture": "Poison"
+  "backgroundTexture": "Poison",
+  "hidden_power_type": "Water",
+  "hidden_power_index": "3"
 }

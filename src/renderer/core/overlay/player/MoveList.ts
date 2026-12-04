@@ -35,6 +35,10 @@ export interface MoveDamageText {
     ko: string;
     /** The chance one hit KOs: "37%". */
     koChance?: string;
+    /** Average uses to KO, accuracy counted (core/damage/calc.ts `expectedUsesToKo`): picks the best move. */
+    expectedUses?: number | null;
+    /** Average damage of a use that lands: breaks a tie between moves that take as many uses. */
+    meanDamage?: number;
 }
 
 /** A move's power, accuracy and PP as the generation draws them out of a battle (a damage column can show them). */
@@ -50,6 +54,7 @@ export interface PlainMoveCells {
  */
 export function damageColumnChildren(field: DamageField, damage: MoveDamageText | null | undefined, plain: PlainMoveCells): MoveChild[] {
     switch (field) {
+        case "none": return [];
         case "hp": return [damage?.hp ?? "—"];
         case "pct": return [damage?.pct ?? "—"];
         case "ko": return koChildren(damage?.ko || "—");
@@ -58,6 +63,28 @@ export function damageColumnChildren(field: DamageField, damage: MoveDamageText 
         case "pp": return plain.pp;
         case "power": return plain.power;
     }
+}
+
+/** Where a generation's move-row background (its artwork's pill or bar) is, in the move list's coordinates. */
+export interface MoveRowBox {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+    radius: number;
+}
+
+/**
+ * The best move's glow (core/damage/fields.ts `bestMoveIndex`): a soft green fill over the move's row background,
+ * drawn before the move's cells so the text stays on top. The rows are artwork, not elements, so each generation
+ * gives the box it measured, in the coordinates of the element the glow is drawn in (`position: absolute`, never
+ * `fixed`: a fixed box ignores where the panel really is, and any ancestor's filter or transform moves it). Looks in
+ * core/styles/player.css.
+ */
+export function bestMoveGlow(box: MoveRowBox | null | undefined): MoveChild {
+    if (!box) return null;
+    return { key: "bestMoveGlow", class: "bestMoveGlow", fade: true, style:
+        `position: absolute; left: ${box.left}px; top: ${box.top}px; width: ${box.width}px; height: ${box.height}px; border-radius: ${box.radius}px;` };
 }
 
 /** A damage column cell's key: a new pick makes a new element (and never meets an out-of-battle cell's key). */
@@ -69,10 +96,10 @@ export function koParts(ko: string | null | undefined): [string, string | null] 
     return [count ?? "", chance ?? null];
 }
 
-/** The KO cell's children: the count, then the chance in a smaller `koChance` span. */
+/** The move list's KO cell: "2HKO - 56%", the chance the same size as the count (Scott, 2026-11-30). */
 export function koChildren(ko: string | null | undefined): MoveChild[] {
     const [count, chance] = koParts(ko);
-    return chance ? [count, { tag: "span", class: "koChance", text: ` ${chance}` }] : [count];
+    return chance ? [`${count} - ${chance}`] : [count];
 }
 
 /**
@@ -93,19 +120,26 @@ export interface MoveNode {
     /** The element's only content, shown as an interpolation shows it (`null` and `undefined` as ""). */
     text?: unknown;
     children?: readonly MoveChild[];
+    /**
+     * Fades out and back in when the list goes into or out of a battle's damage columns (`MoveList`): the cells whose
+     * content changes (power, accuracy, the damage columns, their headers, the highlight). Everything else (icons,
+     * names, a PP that stays put) is left still.
+     */
+    fade?: boolean;
 }
 export type MoveChild = MoveNode | string | null;
 
-function draw(child: MoveChild): VNode | string {
+function draw(child: MoveChild, fade?: Readonly<Record<string, string>>): VNode | string {
     if (child === null) return createCommentVNode("v-if", true);
     if (typeof child === "string") return child;
     const props: Record<string, unknown> = {};
     if (child.key !== undefined && child.key !== null) props.key = child.key;
     if (child.class !== undefined) props.class = child.class;
     if (child.id !== undefined) props.id = child.id;
-    if (child.style !== undefined) props.style = child.style;
+    const fadeHere = child.fade ? fade : undefined;
+    if (child.style !== undefined || fadeHere) props.style = fadeHere ? [child.style, fadeHere] : child.style;
     if (child.src !== undefined) props.src = child.src;
-    const content = "text" in child ? toDisplayString(child.text) : child.children?.map(draw);
+    const content = "text" in child ? toDisplayString(child.text) : child.children?.map((c) => draw(c, fade));
     const vnode = h(child.tag ?? "div", props, content);
     return child.show === undefined ? vnode : withDirectives(vnode, [[vShow, child.show]]);
 }
@@ -126,7 +160,42 @@ export const MoveList = defineComponent({
         /** The generation's element tree for `list`. */
         layout: { type: Function as PropType<(list: any) => readonly MoveChild[]>, required: true },
     },
+    data: () => ({
+        /** While fading out: the list as it was before the switch, drawn until the swap. */
+        held: null as Record<string, any> | null,
+        /** "out": the old list fading out; "in": the new list fading in; "shown": normal. */
+        phase: "shown" as "out" | "in" | "shown",
+        timer: 0 as ReturnType<typeof setTimeout> | 0,
+    }),
+    watch: {
+        /**
+         * Into or out of a battle's damage columns (`list.damage`) the cells marked `fade` fade out, the list swaps,
+         * and they fade back in, instead of snapping from power/accuracy to damage; the move names and icons stay
+         * still (Scott, 2026-12-01). Other changes draw at once.
+         */
+        list(now: Record<string, any> | null, before: Record<string, any> | null) {
+            if (!now || !before || !!now.damage === !!before.damage || this.phase === "out") return;
+            this.held = before;
+            this.phase = "out";
+            clearTimeout(this.timer);
+            this.timer = setTimeout(() => {
+                this.held = null;
+                this.phase = "in";
+                this.timer = setTimeout(() => { this.phase = "shown"; this.timer = 0; }, MOVE_LIST_FADE_MS);
+            }, MOVE_LIST_FADE_MS);
+        },
+    },
+    beforeUnmount() {
+        clearTimeout(this.timer);
+    },
     render() {
-        return this.layout(this.list).map(draw);
+        // Keyframe animations (core/styles/player.css), not an inline opacity: they fade from and back to each
+        // element's own opacity (gen 3's headers are 0.72), and leave nothing behind once shown.
+        const fade = this.phase === "out" ? { animation: `stpMoveListOut ${MOVE_LIST_FADE_MS}ms ease forwards` }
+            : this.phase === "in" ? { animation: `stpMoveListIn ${MOVE_LIST_FADE_MS}ms ease` } : undefined;
+        return this.layout(this.held ?? this.list).map((child) => draw(child, fade));
     },
 });
+
+/** How long the move list takes to fade out, and again to fade in, when a battle's damage columns come or go. */
+export const MOVE_LIST_FADE_MS = 200;

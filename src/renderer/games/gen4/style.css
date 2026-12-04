@@ -282,6 +282,19 @@
 .gen-4 .g4movepool.damage_mode tr:not(.g4movepool_header) .g4mp_power,
 .gen-4 .g4movepool.damage_mode tr:not(.g4movepool_header) .g4mp_accuracy,
 .gen-4 .g4movepool.damage_mode tr:not(.g4movepool_header) .g4mp_pp { font-size: 18px; white-space: nowrap; }
+/* PP in the last column (`pp_last`): the PP cell as out of a battle (its width and font, and the cells adding up to the
+   same 360 px, so the table stretches them alike), so the PP stays put; the
+   other two columns share the rest. Nothing in a damage cell wraps. */
+.gen-4 .g4movepool.damage_mode.pp_last .g4mp_power { width: 86px; }
+.gen-4 .g4movepool.damage_mode.pp_last .g4mp_accuracy { width: 86px; }
+.gen-4 .g4movepool.damage_mode.pp_last .g4mp_pp { width: 42px; }
+.gen-4 .g4movepool.damage_mode.pp_last tr:not(.g4movepool_header) .g4mp_pp { font-size: inherit; }
+.gen-4 .g4movepool.damage_mode .g4movepool_header th { white-space: nowrap; }
+/* A column set to Nothing (an empty cell) gives its width to the next one, so "3HKO - 100%" fits beside the PP and the
+   cells still add up to the same width (the PP never moves). */
+.gen-4 .g4movepool.damage_mode .g4mp_power:empty { width: 0; padding: 0; }
+.gen-4 .g4movepool.damage_mode .g4mp_power:empty + .g4mp_accuracy { width: 180px; }
+.gen-4 .g4movepool.damage_mode.pp_last .g4mp_power:empty + .g4mp_accuracy { width: 172px; }
 
 .gen-4 .gametimeClock {
     font-size: 68px;

@@ -7,7 +7,7 @@
  * (`player.team.0`, `battle.trainer.team.N`), which are raw, and only the stages, types and HP from the battle struct.
  * A wild Pokémon has no party struct in the mapper: its battle stats stand in with no stages (they are already in).
  */
-import { badgeIds, moveDamages, type FieldInput, type MonInput, type MoveDamage } from "~/core/damage/calc";
+import { badgeIds, heldOverFaint, moveDamages, newHeldDamage, type FieldInput, type MonInput, type MoveDamage } from "~/core/damage/calc";
 import { damageData } from "~/core/damage/data";
 import { readMon, val, type MonPaths } from "~/core/damage/mapperMon";
 
@@ -76,15 +76,18 @@ function enemy(vm: any, x: number): MonInput | null {
     return readMon(battler, { ...PARTY, item: "heldItem", status: undefined }, false, { ...flags, types: [val(battler.type1), val(battler.type2)] });
 }
 
+/** The list's last damage, held while the enemy out has fainted (calc.ts `heldOverFaint`). */
+const held = newHeldDamage();
+
 /** The player's moves against the enemy out, slots 1-4. */
 export function playerMoveDamage(vm: any, moves: readonly (string | null | undefined)[]): (MoveDamage | null)[] | null {
-    if (!damageShown(vm)) return null;
+    if (!damageShown(vm)) { held.result = null; return null; }
     const f = field(vm);
     const data = damageData(f.game);
     const me = player(vm);
     const them = enemy(vm, Number(val(vm.game.properties.battle.enemyPokemon?.partyPos)) || 0);
-    if (!data || !me || !them) return null;
-    return moveDamages(data, f, me, them, moves);
+    if (!data || !me) return null;
+    return heldOverFaint(held, them, (out) => moveDamages(data, f, me, out, moves));
 }
 
 /** Party slot `x`'s moves against the player's Pokémon out (the enemy panel). */

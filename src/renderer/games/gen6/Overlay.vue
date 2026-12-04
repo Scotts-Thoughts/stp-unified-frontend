@@ -86,7 +86,7 @@
             <div class="posAbs" style="left: 487px; width: 200px;">Held Item:</div>
         </div>
         <div class="ability">{{ ability_text }}</div>
-        <div class="heldItem">{{ solo.heldItem }}</div>
+        <div class="heldItem">{{ steady_held_item }}</div>
     </div>
     <div class="tds-zone" :style="zones.moveset">
         <div class="colored-image ds" :style="[panel_filter, frame_url('moveset.svg')]"></div>
@@ -192,6 +192,7 @@ import { clampIvs, IV_MODE } from "~/core/logic/starterIvs";
 import { formattersMixin } from "~/core/overlay/formattersMixin";
 import { speciesArtMixin } from "~/core/overlay/speciesArtMixin";
 import { readRightPanelMode, rightPanelModeMixin } from "~/core/overlay/rightPanelMode";
+import { steadyHeldItemMixin } from "~/core/overlay/steadyHeldItem";
 import { splitDiffColor, splitsHead } from "~/core/overlay/splitsView";
 import { healthTrackerStyle } from "~/core/logic/healthTracker";
 import { expProgress } from "~/core/logic/expCurve";
@@ -267,7 +268,7 @@ const NO_STATS = () => ({ hp: 0, attack: 0, defense: 0, special_attack: 0, speci
 const value = (node) => (node == null ? undefined : node.value);
 
 export default defineComponent({
-    mixins: [formattersMixin, speciesArtMixin, overlayCommonMixin, manualIvsMixin, naturesMixin, rightPanelModeMixin("right_ui")],
+    mixins: [formattersMixin, speciesArtMixin, overlayCommonMixin, manualIvsMixin, naturesMixin, rightPanelModeMixin("right_ui"), steadyHeldItemMixin(vm => vm.solo.heldItem)],
     components: { ClockFrame, FaultsBox, MoveList, PopupBox, GameClock, SettingsPanel, Movepool, SplitsPanel, EnemyTeamPanel, StatTiles, ExpBar, SpeciesArt, TypeBadges, InfoRow },
     props: ["game"],
     provide() {
@@ -326,7 +327,7 @@ export default defineComponent({
             // "Show Damage" (core/damage): damage, percent and hits to KO in battle, on by default.
             show_damage: MyStorage.show_damage ?? true,
             // The move list's three columns in a battle (core/damage/fields.ts).
-            damage_field_1: MyStorage.damage_field_1 ?? "pct",
+            damage_field_1: MyStorage.damage_field_1 ?? "none",
             damage_field_2: MyStorage.damage_field_2 ?? "ko",
             damage_field_3: MyStorage.damage_field_3 ?? "pp",
             show_nature_changes: MyStorage.show_nature_changes ?? true,

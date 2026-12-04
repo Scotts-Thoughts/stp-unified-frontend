@@ -4,7 +4,7 @@
  * record from `vm.enemy_team` (Overlay.vue `readBattler`). The 3DS mappers have no types in the battle records, no
  * weather, terrain or screens, and no status for the enemy, so types come from the Pokédex and the field is plain.
  */
-import { moveDamages, type FieldInput, type MonInput, type MoveDamage } from "~/core/damage/calc";
+import { heldOverFaint, moveDamages, newHeldDamage, type FieldInput, type MonInput, type MoveDamage } from "~/core/damage/calc";
 import { damageData } from "~/core/damage/data";
 import type { Battler } from "./enemyPanel";
 import { dexEntry } from "./logic/species";
@@ -58,15 +58,18 @@ function enemy(vm: any, mon: Battler | null | undefined): MonInput | null {
     };
 }
 
+/** The list's last damage, held while the enemy out has fainted (calc.ts `heldOverFaint`). */
+const held = newHeldDamage();
+
 /** The player's moves against the enemy out, slots 1-4. */
 export function playerMoveDamage(vm: any, moves: readonly (string | null | undefined)[]): (MoveDamage | null)[] | null {
-    if (!damageShown(vm)) return null;
+    if (!damageShown(vm)) { held.result = null; return null; }
     const f = field(vm);
     const data = damageData(f.game);
     const me = player(vm);
     const them = enemy(vm, vm.active_enemy);
-    if (!data || !me || !them) return null;
-    return moveDamages(data, f, me, them, moves);
+    if (!data || !me) return null;
+    return heldOverFaint(held, them, (out) => moveDamages(data, f, me, out, moves));
 }
 
 /** One enemy's moves against the player's Pokémon (the enemy panel). */

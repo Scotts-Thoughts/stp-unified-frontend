@@ -64,3 +64,18 @@
 /* Damage (core/damage): a KO count's chance ("2HKO 56%") is drawn smaller than the count, in the move list (all
    generations) and the enemy panel. */
 .koChance { font-size: 0.68em; opacity: 0.85; }
+
+/* The best move in a battle (fewest uses to KO, accuracy counted; core/damage/fields.ts `bestMoveIndex`): a soft green
+   over its row's background, placed by each generation (MoveList.ts `bestMoveGlow`). It slides to a new best move
+   (the element is kept, keyed `bestMoveGlow`) instead of jumping. */
+.bestMoveGlow {
+    background: rgba(120, 230, 110, 0.32);
+    transition: left 0.35s ease, top 0.35s ease;
+    box-shadow: 0 0 10px 2px rgba(120, 230, 110, 0.55), inset 0 0 0 2px rgba(150, 245, 140, 0.7);
+    pointer-events: none;
+}
+
+/* The move list fading between power/accuracy and a battle's damage columns (MoveList.ts `MoveList`): out to see-through
+   and held there, then in from see-through to each element's own opacity. */
+@keyframes stpMoveListOut { to { opacity: 0; } }
+@keyframes stpMoveListIn { from { opacity: 0; } }

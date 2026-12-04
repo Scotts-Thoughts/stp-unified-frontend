@@ -1,5 +1,8 @@
 {
   "pkmnNature": "Hardy",
   "backgroundTexture": "Ice",
-  "overlay_color": "#98d8d8"
+  "overlay_color": "#98d8d8",
+  "backgroundBrightness": 60,
+  "backgroundContrast": 130,
+  "backgroundBlur": 2
 }

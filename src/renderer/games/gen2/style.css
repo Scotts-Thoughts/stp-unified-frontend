@@ -596,6 +596,10 @@ body:has(.gen-2) {
 .gen-2 .movesetDamage { width: 56px; text-align: right; font-size: 17px; white-space: nowrap; }
 .gen-2 .movesetDamagePercent { width: 72px; text-align: right; font-size: 17px; white-space: nowrap; }
 .gen-2 .movesetKo { width: 54px; text-align: right; font-size: 17px; white-space: nowrap; }
+/* PP last: the PP cell is the plain one (40 px), and the other two share the rest so the row is as wide as out of a
+   battle and the PP stays where it was. */
+.gen-2 .movesetDamage.damageAroundPP { width: 64px; }
+.gen-2 .movesetDamagePercent.damageAroundPP { width: 86px; }
 
 .gen-2 .colored-image {
     position: absolute;
@@ -1952,11 +1956,6 @@ body:has(.gen-2) {
     background: #ff9f9f;
 }
 
-.gen-2 .candy-status--unknown {
-    color: #4c4200;
-    background: #ffe88f;
-}
-
 /* The settings panel (core/settings, docs/ui-uniformity-plan.md stages 3-4): inside the game-capture area, so it
    never reaches the filmed part of the overlay. */
 .gen-2 .stp-settings {
@@ -1966,11 +1965,34 @@ body:has(.gen-2) {
     height: 996px;
 }
 
-/* The Rare Candies tracker's status pills (.candy-status above), in the settings panel's Style column. */
-.gen-2 .rare_candies {
+/* The Events tracker, in the settings panel's Style column: Rare Candies on the left, story flags on the right
+   (groups split by a gap). Both use the status pills (.candy-status above). */
+.gen-2 .events_panel {
     display: flex;
-    flex-wrap: wrap;
+    gap: 8px;
+    align-items: flex-start;
+}
+
+/* Two equal columns that fit the 246 px slot; the pills stretch to the column instead of their fixed 120 px. */
+.gen-2 .events_panel > div {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.gen-2 .events_panel .candy-status {
+    width: auto;
+}
+
+.gen-2 .rare_candies,
+.gen-2 .key_events,
+.gen-2 .key_events_group {
+    display: flex;
+    flex-direction: column;
     gap: 4px;
+}
+
+.gen-2 .key_events {
+    gap: 14px;
 }
 
 /* The big stat numbers (Automatic, Base Stats and the average/median values drawn at full size): one size whether or not

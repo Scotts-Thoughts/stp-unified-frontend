@@ -15,7 +15,7 @@ export function damageColumnControls(target: () => any): SettingControl[] {
         label: `Damage Column ${i + 1}`,
         actions: "cycle",
         preset: false,
-        title: "In a battle, what this column of your move list shows for each move. Hits to KO gives the hits it takes with its chance (\"2HKO 87%\"); KO Chance is the chance one hit KOs now.",
+        title: "In a battle, what this column of your move list shows for each move (Nothing leaves it empty). Hits to KO gives the hits it takes with its chance (\"2HKO 87%\"); KO Chance is the chance one hit KOs now. PP in the last column stays where it is out of a battle.",
         options: DAMAGE_FIELDS.map((f) => ({ value: f.value, label: f.label })),
         visible: () => target()?.show_damage != false,
         get: () => damageField(target()?.[`damage_field_${i + 1}`], i),

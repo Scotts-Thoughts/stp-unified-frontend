@@ -4,7 +4,7 @@
  * Reflect / Light Screen are the side flags (`battle.flags.player_side` / `enemy_side`, pokeplatinum
  * SIDE_CONDITION_REFLECT / LIGHT_SCREEN).
  */
-import { moveDamages, type FieldInput, type MonInput, type MoveDamage } from "~/core/damage/calc";
+import { heldOverFaint, moveDamages, newHeldDamage, type FieldInput, type MonInput, type MoveDamage } from "~/core/damage/calc";
 import { damageData } from "~/core/damage/data";
 import { DS_MON, readMon, readTableMon, val } from "~/core/damage/mapperMon";
 
@@ -42,14 +42,17 @@ function enemy(vm: any, x: number, table?: any): MonInput | null {
     return fromTable && { ...fromTable, ...flags };
 }
 
+/** The list's last damage, held while the enemy out has fainted (calc.ts `heldOverFaint`). */
+const held = newHeldDamage();
+
 /** The player's moves against the enemy out, slots 1-4 (null: no move, or nothing to show). */
 export function playerMoveDamage(vm: any, moves: readonly (string | null | undefined)[]): (MoveDamage | null)[] | null {
-    if (!damageShown(vm)) return null;
+    if (!damageShown(vm)) { held.result = null; return null; }
     const data = damageData(field(vm).game);
     const me = player(vm);
     const them = enemy(vm, Number(val(vm.game.properties.battle.opponent.party_position)) || 0);
-    if (!data || !me || !them) return null;
-    return moveDamages(data, field(vm), me, them, moves);
+    if (!data || !me) return null;
+    return heldOverFaint(held, them, (out) => moveDamages(data, field(vm), me, out, moves));
 }
 
 /** Party slot `x`'s moves against the player's Pokémon out (the enemy panel). */

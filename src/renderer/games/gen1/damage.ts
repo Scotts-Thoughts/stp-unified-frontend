@@ -8,7 +8,7 @@
  * stats, DVs and level with no stat experience (pokered `CalcStats`, as the game does for a wild encounter).
  */
 import { calcGen12Stats } from "@stp/damage-calc/stats";
-import { badgeIds, findSpecies, moveDamages, type FieldInput, type MonInput, type MoveDamage } from "~/core/damage/calc";
+import { badgeIds, findSpecies, heldOverFaint, moveDamages, newHeldDamage, type FieldInput, type MonInput, type MoveDamage } from "~/core/damage/calc";
 import { damageData } from "~/core/damage/data";
 import { readMon, val, type MonPaths } from "~/core/damage/mapperMon";
 import { useOverlaySettingsStore } from "~/stores/useOverlaySettingsStore";
@@ -81,15 +81,18 @@ function enemy(props: any, x: number): MonInput | null {
     };
 }
 
+/** The list's last damage, held while the enemy out has fainted (calc.ts `heldOverFaint`). */
+const held = newHeldDamage();
+
 /** The player's moves against the enemy out, slots 1-4. `props` is the mapper tree, `meta` gen1's meta store. */
 export function playerMoveDamage(props: any, meta: any, moves: readonly (string | null | undefined)[]): (MoveDamage | null)[] | null {
-    if (!damageShown(meta)) return null;
+    if (!damageShown(meta)) { held.result = null; return null; }
     const f = field(props);
     const data = damageData(f.game);
     const me = player(props);
     const them = enemy(props, Number(val(props.battle.enemyPokemon?.partyPos)) || 0);
-    if (!data || !me || !them) return null;
-    return moveDamages(data, f, me, them, moves);
+    if (!data || !me) return null;
+    return heldOverFaint(held, them, (out) => moveDamages(data, f, me, out, moves));
 }
 
 /** Party slot `x`'s moves against the player's Pokémon out (the enemy panel). */

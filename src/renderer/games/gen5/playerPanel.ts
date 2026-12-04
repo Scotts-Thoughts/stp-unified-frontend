@@ -4,8 +4,8 @@
 import { toDisplayString } from "vue";
 import type { FaultsNode } from "~/core/overlay/player/FaultsBox";
 import { toDisplayString as moveText } from "vue";
-import { damageColumnChildren, damageColumnKey, type MoveChild, type MoveNode, type MoveRow } from "~/core/overlay/player/MoveList";
-import { DEFAULT_DAMAGE_FIELDS, damageColumnsOf, damageFieldHeader, type DamageField } from "~/core/damage/fields";
+import { damageColumnChildren, damageColumnKey, type MoveChild, type MoveNode, type MoveRow, bestMoveGlow } from "~/core/overlay/player/MoveList";
+import { bestMoveIndex, DEFAULT_DAMAGE_FIELDS, damageColumnsOf, damageFieldHeader, ppLast, type DamageField } from "~/core/damage/fields";
 import { playerMoveDamage } from "./damage";
 import type { PopupBoxLayout, PopupBoxProps } from "~/core/overlay/player/PopupBox";
 import { allMovesOutOfPp } from "~/core/logic/struggle";
@@ -205,37 +205,43 @@ export function playerMoveList(vm: any): MoveListData {
 }
 
 /** The column headers, on the top row's two tables. */
-const moveHeaders: MoveNode = { tag: "tr", class: "g4movepool_header", children: [
+const moveHeaders = (columns: readonly DamageField[]): MoveNode => ({ tag: "tr", class: "g4movepool_header", children: [
     { tag: "th", class: "align_center g4mp_type", text: "Type" },
     { tag: "th", class: "align_left g4mp_move", text: "Move" },
-    { tag: "th", class: "align_right g4mp_power", text: "Pwr." },
-    { tag: "th", class: "align_center g4mp_category", text: "DC" },
-    { tag: "th", class: "align_right g4mp_accuracy", text: "Acc." },
-    { tag: "th", class: "align_right g4mp_pp", text: "PP" },
-] };
+    { tag: "th", class: "align_right g4mp_power", fade: true, text: "Pwr." },
+    { tag: "th", class: "align_center g4mp_category", fade: true, text: "DC" },
+    { tag: "th", class: "align_right g4mp_accuracy", fade: true, text: "Acc." },
+    { tag: "th", class: "align_right g4mp_pp", fade: !ppLast(columns), text: "PP" },
+] });
 
 /** In a battle (`list.damage`): the three columns the user picked (core/damage/fields.ts), no damage class. */
 const damageHeaders = (columns: readonly DamageField[]): MoveNode => ({ tag: "tr", class: "g4movepool_header", children: [
     { tag: "th", class: "align_center g4mp_type", text: "Type" },
     { tag: "th", class: "align_left g4mp_move", text: "Move" },
-    ...DAMAGE_CELLS.map((cls, i): MoveNode => ({ tag: "th", class: `align_right ${cls}`, text: damageFieldHeader(columns[i]!) })),
+    ...DAMAGE_CELLS.map((cls, i): MoveNode => ({ tag: "th", class: `align_right ${cls}`, fade: !(i == 2 && ppLast(columns)), text: damageFieldHeader(columns[i]!) })),
 ] });
 
-/** The three damage columns sit in the power, accuracy and PP cells (style.css `damage_mode` widens them). */
+/** The three damage columns sit in the power, accuracy and PP cells (style.css `damage_mode` widens them; with PP last,
+ *  `pp_last` keeps the PP cell as it is out of a battle). */
 const DAMAGE_CELLS = ["g4mp_power", "g4mp_accuracy", "g4mp_pp"] as const;
 const damageCells = (row: MoveRow, columns: readonly DamageField[]): MoveNode[] => DAMAGE_CELLS.map((cls, i) => ({
-    tag: "th", key: damageColumnKey(i, columns[i]!), class: `align_right ${cls}`, children: damageColumnChildren(columns[i]!, row.damage, {
+    tag: "th", key: damageColumnKey(i, columns[i]!), class: `align_right ${cls}`, fade: !(i == 2 && ppLast(columns)), children: damageColumnChildren(columns[i]!, row.damage, {
         power: [moveText(row.power)], accuracy: [moveText(row.accuracy)], pp: [moveText(row.pp)],
     }),
 }));
 
 /** One table per move slot, laid out 1 2 / 3 4; slot 1's type cell says g4mp_types (sic), the others g4mp_type. */
 export function moveListLayout(list: MoveListData): MoveChild[] {
-    return list.rows.map((row, i): MoveNode => {
+    // The best move's glow over its pill, before the tables so the cells draw on top (MoveList.ts `bestMoveGlow`);
+    // pills measured off a capture, the tables' places as below.
+    const best = list.damage ? bestMoveIndex(list.rows.map((r) => r?.damage), list.rows.map((r) => Number(r?.pp) !== 0)) : null;
+    const glow = best === null ? null
+        : bestMoveGlow({ left: best % 2 == 0 ? 462 : 971, top: best < 2 ? 919 : 989, width: 489, height: 60, radius: 30 });
+    return [glow, ...list.rows.map((row, i): MoveNode => {
         const slot = i + 1;
-        return { tag: "table", key: slot, class: list.damage ? "posAbs g4movepool damage_mode" : "posAbs g4movepool", style: `top: ${slot <= 2 ? 900 : 986}px; left: ${slot % 2 == 1 ? 457 : 966}px;`,
+        return { tag: "table", key: slot, class: !list.damage ? "posAbs g4movepool" : ppLast(list.columns ?? DEFAULT_DAMAGE_FIELDS) ? "posAbs g4movepool damage_mode pp_last" : "posAbs g4movepool damage_mode", style: `top: ${slot <= 2 ? 900 : 986}px; left: ${slot % 2 == 1 ? 457 : 966}px;`,
             children: [{ tag: "tbody", children: [
-                slot <= 2 ? (list.damage ? damageHeaders(list.columns ?? DEFAULT_DAMAGE_FIELDS) : moveHeaders) : null,
+                slot <= 2 ? (list.damage ? damageHeaders(list.columns ?? DEFAULT_DAMAGE_FIELDS) : moveHeaders(list.columns ?? DEFAULT_DAMAGE_FIELDS)) : null,
                 row && { tag: "tr", children: [
                     { tag: "th", class: `align_left ${slot == 1 ? "g4mp_types" : "g4mp_type"}`, children: [
                         { tag: "img", class: "moveset_typeIcons centered-content dropshadow", src: row.icon },
@@ -243,17 +249,17 @@ export function moveListLayout(list: MoveListData): MoveChild[] {
                     { tag: "th", class: "align_left g4mp_move", text: row.name },
                     // In a battle the three columns the user picked, and no damage class (core/damage/fields.ts).
                     ...(list.damage ? damageCells(row, list.columns ?? DEFAULT_DAMAGE_FIELDS) : [
-                        list.powerCell === null ? null : { tag: "th", key: list.powerCell, class: "align_right g4mp_power", text: row.power },
-                        { tag: "th", class: "align_right g4mp_category", children: [
+                        list.powerCell === null ? null : { tag: "th", key: list.powerCell, class: "align_right g4mp_power", fade: true, text: row.power },
+                        { tag: "th", class: "align_right g4mp_category", fade: true, children: [
                             { tag: "img", class: "centered-content dropshadow", src: row.category },
                         ] },
-                        { tag: "th", class: "align_right g4mp_accuracy", text: row.accuracy },
-                        { tag: "th", class: "align_right g4mp_pp", text: row.pp },
+                        { tag: "th", class: "align_right g4mp_accuracy", fade: true, text: row.accuracy },
+                        { tag: "th", class: "align_right g4mp_pp", fade: !ppLast(list.columns ?? DEFAULT_DAMAGE_FIELDS), text: row.pp },
                     ]),
                 ] },
             ] }],
         };
-    });
+    })];
 }
 
 /** The accuracy, evasion and weather boxes (`battle_popups`): captions lowercase with no colon, stages signed (decision 20). */

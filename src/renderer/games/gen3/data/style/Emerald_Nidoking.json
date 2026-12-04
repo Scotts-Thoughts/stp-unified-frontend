@@ -5,7 +5,7 @@
   "imageScale": "1.12",
   "imageYOffset": "20",
   "imageXOffset": "13",
-  "overlay_color": "#b884b1",
+  "overlay_color": "#a040a0",
   "ui_saturation": "1.9",
   "backgroundScale": "126",
   "backgroundTexture": "Ground",
@@ -14,10 +14,10 @@
   "backgroundHue": "0",
   "backgroundSaturation": "136",
   "backgroundBlur": "2",
-  "hidden_power_type": "Grass",
-  "hidden_power_index": "4",
-  "attempt_number": 4,
+  "hidden_power_type": "Water",
+  "hidden_power_index": "3",
+  "attempt_number": 7,
   "pkmn_ability": "Poison Point",
-  "pkmnNature": "Hardy",
-  "finished_run_count": 3
+  "pkmnNature": "Brave",
+  "finished_run_count": 4
 }

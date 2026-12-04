@@ -3,8 +3,8 @@
  */
 import type { FaultsNode } from "~/core/overlay/player/FaultsBox";
 import { toDisplayString as moveText } from "vue";
-import { damageColumnChildren, damageColumnKey, type MoveChild, type MoveNode, type MoveRow, type PlainMoveCells } from "~/core/overlay/player/MoveList";
-import { DEFAULT_DAMAGE_FIELDS, damageFieldHeader, type DamageField } from "~/core/damage/fields";
+import { damageColumnChildren, damageColumnKey, type MoveChild, type MoveNode, type MoveRow, type PlainMoveCells, bestMoveGlow } from "~/core/overlay/player/MoveList";
+import { bestMoveIndex, DEFAULT_DAMAGE_FIELDS, damageFieldHeader, ppLast, type DamageField } from "~/core/damage/fields";
 import type { PopupBoxLayout } from "~/core/overlay/player/PopupBox";
 import { statsHeaderNames } from "~/core/logic/statFormat";
 import type { ExpBarLayout, ExpBarTiming } from "~/core/overlay/player/ExpBar";
@@ -77,7 +77,7 @@ export interface MoveListData {
     rows: readonly (MoveRow | null)[];
     /** In a battle, once the calculator (core/damage) has an answer: the three columns the user picked. */
     damage?: boolean;
-    /** What the three columns show in a battle (core/damage/fields.ts); default percent, hits to KO, PP. */
+    /** What the three columns show in a battle (core/damage/fields.ts); default nothing, hits to KO, PP. */
     columns?: readonly DamageField[];
     /** Struggle's damage (the Struggle row, in a battle). */
     struggleDamage?: MoveRow["damage"];
@@ -87,45 +87,51 @@ const moveCell = (kind: string, slot: string) => `movesetStyling ${kind} ${slot}
 const percentSign: MoveNode = { tag: "span", style: "font-size: 20px;", text: "%" };
 
 /** The column headers (Title Case like the movepool's), then the moves in `.movesetContainer`. */
-/** In a battle (core/damage): the three columns the user picked (default percent, hits to KO, PP) in the power,
+/** In a battle (core/damage): the three columns the user picked (default nothing, hits to KO, PP) in the power,
  *  accuracy and PP cells. */
 const CELL_KINDS = ["powerStyling", "accuracyStyling", "ppStyling"] as const;
 const damageCells = (slot: string, damage: MoveRow["damage"], plain: PlainMoveCells, columns: readonly DamageField[]): MoveChild[] =>
     CELL_KINDS.map((kind, i): MoveNode => ({
-        key: damageColumnKey(i, columns[i]!), class: moveCell(`${kind} damageCell`, slot), children: damageColumnChildren(columns[i]!, damage, plain),
+        // PP in the last column is the plain PP cell, where it is out of a battle (`ppLast`).
+        key: damageColumnKey(i, columns[i]!), class: moveCell(i == 2 && ppLast(columns) ? kind : `${kind} damageCell`, slot),
+        fade: !(i == 2 && ppLast(columns)),
+        children: damageColumnChildren(columns[i]!, damage, plain),
     }));
 
 export function moveListLayout(list: MoveListData): MoveChild[] {
     const struggle = list.struggle;
     const dmg = list.damage == true;
     const columns = list.columns ?? DEFAULT_DAMAGE_FIELDS;
+    // The best move's glow over its grey bar (MoveList.ts `bestMoveGlow`; bars measured off a capture, 41 px apart).
+    const best = dmg && !struggle && list.shown ? bestMoveIndex(list.rows.map((r) => r?.damage), list.rows.map((r) => Number(r?.pp) !== 0)) : null;
     return [
+        best === null ? null : bestMoveGlow({ left: 23, top: 684 + best * 41, width: 352, height: 38, radius: 9 }),
         { class: "movesetLabel labelMoves", text: "Move" },
-        { class: dmg ? "movesetLabel labelPwr damageLabel" : "movesetLabel labelPwr", text: dmg ? damageFieldHeader(columns[0]!) : "Pwr." },
-        { class: dmg ? "movesetLabel labelAcc damageLabel" : "movesetLabel labelAcc", text: dmg ? damageFieldHeader(columns[1]!) : "Acc." },
-        { class: dmg ? "movesetLabel labelPP damageLabel" : "movesetLabel labelPP", text: dmg ? damageFieldHeader(columns[2]!) : "PP" },
+        { class: dmg ? "movesetLabel labelPwr damageLabel" : "movesetLabel labelPwr", fade: true, text: dmg ? damageFieldHeader(columns[0]!) : "Pwr." },
+        { class: dmg ? "movesetLabel labelAcc damageLabel" : "movesetLabel labelAcc", fade: true, text: dmg ? damageFieldHeader(columns[1]!) : "Acc." },
+        { class: dmg && !ppLast(columns) ? "movesetLabel labelPP damageLabel" : "movesetLabel labelPP", fade: !ppLast(columns), text: dmg ? damageFieldHeader(columns[2]!) : "PP" },
         !list.shown ? null : { class: "movesetContainer", children: struggle ? [{ key: 0, children: [
             { tag: "img", class: moveCell("iconStyling", "move1icon"), src: "images/elements/type-icons/normal.webp" },
             { class: moveCell("moveStyling", "move1"), text: "Struggle" },
             ...(dmg ? damageCells("move1", list.struggleDamage, {
                 power: [moveText(struggle.power)], accuracy: [moveText(struggle.accuracy), percentSign], pp: ["-"],
             }, columns) : [
-                { class: moveCell("powerStyling", "move1"), text: struggle.power },
-                { class: moveCell("accuracyStyling", "move1"), children: [moveText(struggle.accuracy), percentSign] },
-                { class: moveCell("ppStyling", "move1"), text: "-" },
+                { class: moveCell("powerStyling", "move1"), fade: true, text: struggle.power },
+                { class: moveCell("accuracyStyling", "move1"), fade: true, children: [moveText(struggle.accuracy), percentSign] },
+                { class: moveCell("ppStyling", "move1"), fade: !ppLast(columns), text: "-" },
             ]),
         ] }] : list.rows.map((row, i): MoveNode => {
             const slot = `move${i + 1}`;
             return { children: [row && { children: [
                 { tag: "img", class: moveCell("iconStyling", `${slot}icon`), src: row.icon },
-                { class: moveCell("moveStyling", slot), text: row.name },
+                { class: moveCell(dmg ? "moveStyling damageName" : "moveStyling", slot), text: row.name },
                 ...(dmg ? damageCells(slot, row.damage, {
                     power: [moveText(row.power)], accuracy: [moveText(row.accuracy), percentSign], pp: [moveText(row.pp)],
                 }, columns) : [
-                    { key: row.powerKey as MoveNode["key"], class: moveCell("powerStyling", slot), text: row.power },
+                    { key: row.powerKey as MoveNode["key"], class: moveCell("powerStyling", slot), fade: true, text: row.power },
                     // "100%" with no space, like gens 2-5 and the Struggle row (the old template's line break gave "100 %")
-                    { class: moveCell("accuracyStyling", slot), children: [moveText(row.accuracy), percentSign] },
-                    { class: moveCell("ppStyling", slot), text: row.pp },
+                    { class: moveCell("accuracyStyling", slot), fade: true, children: [moveText(row.accuracy), percentSign] },
+                    { class: moveCell("ppStyling", slot), fade: !ppLast(columns), text: row.pp },
                 ]),
             ] }] };
         }) },

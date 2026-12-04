@@ -4,8 +4,8 @@
 import { toDisplayString } from "vue";
 import type { FaultsNode } from "~/core/overlay/player/FaultsBox";
 import { toDisplayString as moveText } from "vue";
-import { damageColumnChildren, damageColumnKey, type MoveChild, type MoveNode, type MoveRow } from "~/core/overlay/player/MoveList";
-import { DEFAULT_DAMAGE_FIELDS, damageColumnsOf, damageFieldHeader, type DamageField } from "~/core/damage/fields";
+import { damageColumnChildren, damageColumnKey, type MoveChild, type MoveNode, type MoveRow, bestMoveGlow } from "~/core/overlay/player/MoveList";
+import { bestMoveIndex, DEFAULT_DAMAGE_FIELDS, damageColumnsOf, damageFieldHeader, ppLast, type DamageField } from "~/core/damage/fields";
 import { playerMoveDamage } from "./damage";
 import type { PopupBoxLayout, PopupBoxProps } from "~/core/overlay/player/PopupBox";
 import { formatStage } from "~/core/logic/statFormat";
@@ -270,11 +270,13 @@ const percentSign: MoveNode = { tag: "span", class: "movesetPercentage", text: "
 const DAMAGE_CELLS = ["movePowerStyle", "moveAccuracyStyle", "movePPStyle"] as const;
 const DAMAGE_CELL_SLOTS = ["power", "acc", "pp"] as const;
 const moveCells = (slot: string, row: MoveRow, damage = false, columns: readonly DamageField[] = DEFAULT_DAMAGE_FIELDS): MoveChild[] => damage ? [
-    // In a battle (core/damage): the three columns the user picked (default percent of the enemy's HP, hits to KO, PP)
+    // In a battle (core/damage): the three columns the user picked (default nothing, hits to KO, PP)
     // in the power, accuracy and PP cells (`damageCell` moves and narrows them, style.css).
     { class: `movesetFontSize moveStyle ${slot}`, text: row.name },
     ...DAMAGE_CELLS.map((cls, i): MoveNode => ({
-        key: damageColumnKey(i, columns[i]!), class: `movesetSmallFontSize ${cls} movesetFontSize ${slot}${DAMAGE_CELL_SLOTS[i]} damageCell`,
+        // PP in the last column is the plain PP cell, where it is out of a battle (`ppLast`).
+        key: damageColumnKey(i, columns[i]!), class: `movesetSmallFontSize ${cls} movesetFontSize ${slot}${DAMAGE_CELL_SLOTS[i]}${i == 2 && ppLast(columns) ? "" : " damageCell"}`,
+        fade: !(i == 2 && ppLast(columns)),
         children: damageColumnChildren(columns[i]!, row.damage, {
             power: [moveText(row.power)], accuracy: [moveText(row.accuracy), percentSign], pp: [moveText(row.pp)],
         }),
@@ -282,9 +284,9 @@ const moveCells = (slot: string, row: MoveRow, damage = false, columns: readonly
     { tag: "img", class: `movesetFontSize ${slot}icon`, src: row.icon },
 ] : [
     { class: `movesetFontSize moveStyle ${slot}`, text: row.name },
-    { class: `movesetSmallFontSize movePowerStyle movesetFontSize ${slot}power`, text: row.power },
-    { class: `movesetSmallFontSize moveAccuracyStyle movesetFontSize ${slot}acc`, children: [moveText(row.accuracy), percentSign] },
-    { class: `movesetSmallFontSize movePPStyle movesetFontSize ${slot}pp`, text: row.pp },
+    { class: `movesetSmallFontSize movePowerStyle movesetFontSize ${slot}power`, fade: true, text: row.power },
+    { class: `movesetSmallFontSize moveAccuracyStyle movesetFontSize ${slot}acc`, fade: true, children: [moveText(row.accuracy), percentSign] },
+    { class: `movesetSmallFontSize movePPStyle movesetFontSize ${slot}pp`, fade: !ppLast(columns), text: row.pp },
     { tag: "img", class: `movesetFontSize ${slot}icon`, src: row.icon },
 ];
 
@@ -301,8 +303,16 @@ export function moveListLayout(list: MoveListData): MoveChild[] {
         ? ["Type", "Move", ...picked, "Type", "Move", ...picked]
         : ["Type", "Move", "Pwr.", "Acc.", "PP", "Type", "Move", "Pwr.", "Acc.", "PP"];
     const struggle = list.branch == 1 || list.branch == 2;
+    // The best move's glow over its pill (MoveList.ts `bestMoveGlow`), laid out 1 2 / 3 4; pills measured off a capture.
+    const best = dmg && !struggle && list.shown
+        ? bestMoveIndex(list.items.map((it) => it.row?.damage), list.items.map((it) => Number(it.row?.pp) !== 0)) : null;
     return [
-        ...headers.map((text, i): MoveNode => ({ class: dmg ? `movesetLabel movesetLabelColumn${i + 1} damageLabel` : `movesetLabel movesetLabelColumn${i + 1}`, text })),
+        best === null ? null : bestMoveGlow(best % 2 == 0
+            ? { left: 372, top: best < 2 ? 927 : 998, width: 588, height: 60, radius: 30 }
+            : { left: 970, top: best < 2 ? 927 : 998, width: 579, height: 60, radius: 30 }),
+        // The PP header keeps its place when the last column is the PP (`ppLast`).
+        ...headers.map((text, i): MoveNode => ({ class: dmg && !((i == 4 || i == 9) && ppLast(columns)) ? `movesetLabel movesetLabelColumn${i + 1} damageLabel` : `movesetLabel movesetLabelColumn${i + 1}`,
+            fade: i % 5 >= 2 && !(i % 5 == 4 && ppLast(columns)), text })),
         { show: list.shown, id: "moveset", children: [{ key: list.branch, children: struggle
             ? moveCells("move1", { name: "Struggle", power: "50", accuracy: list.struggleAccuracy, pp: "-", icon: "images/gen3/elements/type-icons/curse.webp", damage: list.struggleDamage }, dmg, columns)
             : list.items.map((item): MoveNode => ({

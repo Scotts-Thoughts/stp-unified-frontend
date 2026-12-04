@@ -1260,15 +1260,20 @@
     left: 353px;
 }
 
-/* In a battle the power, accuracy and PP cells hold the damage, its percent and the hits to KO (core/damage,
-   playerPanel.ts `damageCells`), a little smaller and moved left so the KO cell has room for "2HKO 56%". */
-.gen-1 .labelPwr.damageLabel { left: 200px; }
-.gen-1 .labelAcc.damageLabel { left: 290px; }
-.gen-1 .labelPP.damageLabel { left: 338px; }
-.gen-1 .movesetStyling.damageCell { font-size: 18px; white-space: nowrap; }
-.gen-1 .powerStyling.damageCell { margin-left: -10px; }
-.gen-1 .accuracyStyling.damageCell { margin-left: -16px; }
-.gen-1 .ppStyling.damageCell { margin-left: -18px; width: 70px; }
+/* In a battle the power, accuracy and PP cells hold the three columns the user picked (core/damage/fields.ts,
+   playerPanel.ts `damageCells`): smaller, and three equal-ish columns from 180px to 362px so any piece fits in any
+   column ("2HKO 56%", "100–118%") without running into the move's name. Headers right-aligned over their column. */
+.gen-1 .labelPwr.damageLabel { left: 194px; width: 60px; text-align: right; }
+.gen-1 .labelAcc.damageLabel { left: 254px; width: 60px; text-align: right; }
+.gen-1 .labelPP.damageLabel { left: 312px; width: 60px; text-align: right; }
+.gen-1 .movesetStyling.damageCell { font-size: 16px; white-space: nowrap; }
+/* The move's name a little smaller too, so "Thundershock" ends before the first column. */
+.gen-1 .moveStyling.damageName { font-size: 18px; }
+.gen-1 .powerStyling.damageCell { margin-left: 30px; width: 64px; }
+.gen-1 .accuracyStyling.damageCell { margin-left: 24px; width: 60px; }
+.gen-1 .ppStyling.damageCell { margin-left: -4px; width: 58px; }
+/* The first column set to Nothing (an empty cell) lends its room to the second, so "2HKO - 99%" fits, right edge kept. */
+.gen-1 .powerStyling.damageCell:empty + .accuracyStyling.damageCell { margin-left: -36px; width: 120px; }
 
 /* TABLE CONTENTS (MOVE DATA) */
 .gen-1 .movesetStyling {

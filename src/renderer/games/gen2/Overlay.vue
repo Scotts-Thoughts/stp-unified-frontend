@@ -117,6 +117,8 @@
                         </template>
                     </template>
                     <template #rareCandies>
+                        <!-- Events (was Rare Candies): the candies on the left, story flags on the right in groups. -->
+                        <div class="events_panel">
                         <div class="rare_candies">
                             <span :class="rareCandyStatusClass('olivine_lighthouse_5f_rare_candy')">Lighthouse</span>
                             <span :class="rareCandyStatusClass('lake_of_rage_hidden_rare_candy')">Lake of Rage</span>
@@ -128,6 +130,20 @@
                             <span :class="rareCandyStatusClass('listened_to_fan_club_president')">Fan Club</span>
                             <span :class="rareCandyStatusClass('cinnabar_island_hidden_rare_candy')">Cinnabar</span>
                             <span :class="rareCandyStatusClass('route_28_hidden_rare_candy')">Mt. Silver</span>
+                        </div>
+                        <div class="key_events">
+                            <div class="key_events_group">
+                                <span :class="keyEventStatusClass('learned_slowpoketail')" title="Rocket HQ B3F: the grunt's password">Slowpoketail</span>
+                                <span :class="keyEventStatusClass('learned_raticate_tail')" title="Rocket HQ B3F: the grunt's password">Raticate Tail</span>
+                            </div>
+                            <div class="key_events_group" v-if="game?.properties?.meta?.gameName?.value !== 'Gold and Silver'">
+                                <span :class="keyEventStatusClass('got_dratini')" title="Dragon's Den: the Elder's Dratini (Crystal only)">Dratini</span>
+                            </div>
+                            <div class="key_events_group">
+                                <span :class="keyEventStatusClass('radio_card')" title="Goldenrod Radio Tower quiz">Radio Card</span>
+                                <span :class="keyEventStatusClass('expn_card')" title="Lavender Radio Tower director: lets the radio wake Snorlax">Expn Card</span>
+                            </div>
+                        </div>
                         </div>
                     </template>
                 </settings-panel>
@@ -283,7 +299,7 @@
                 <!-- HELD ITEM -->
                 <div class="heldItem">Held Item:</div>
                 <transition name="fade2">
-                    <div v-show="g2stateVariable != 'Base Stats'" class="item">{{get_held_item}}</div>
+                    <div v-show="g2stateVariable != 'Base Stats'" class="item">{{steady_held_item}}</div>
                 </transition>
 
                 <!-- Gametime -->
@@ -382,6 +398,7 @@ import { EnemyTeamPanel } from "~/core/overlay/EnemyTeamPanel";
 import { speedColorClass, speedLabel, speedLabelOrder, speedOrder } from "~/core/logic/speedLabel";
 import { ENEMY_ROW_ART, enemyTeamLayout, enemyTeamView, previewTrainer, trainerPickerOptions, trainerPreviewView, wildPreview } from "./enemyPanel";
 import { readRightPanelMode, rightPanelModeMixin } from "~/core/overlay/rightPanelMode";
+import { steadyHeldItemMixin } from "~/core/overlay/steadyHeldItem";
 import { searchTrainers } from "~/core/logic/trainerPreview";
 import { splitDiffColor, splitsHead } from "~/core/overlay/splitsView";
 import { crossOutActive, struckMoves } from "~/core/logic/unobtainableMoves";
@@ -423,7 +440,7 @@ const gen2MoveByUpperName = firstMatchIndex((x) => x.Move.toUpperCase());
 let backport_check_string, battle_end, d, damageMax, damageMin, g2HpType, g2gamestate, h, hpPower, ivAtkBit, ivDefBit, m, maxPercentage, minPercentage, newColor, part1, part2, part3, part4, starterType, string, timecode, upperZ, usableVitamins, v, vitaminsUsed, w, x, y;
 
 export default defineComponent({
-    mixins: [enemySpriteStyleMixin({ enemySpriteScaleManager }), formattersMixin, overlayCommonMixin, battleMathMixin, rightPanelModeMixin("right_panel")],
+    mixins: [enemySpriteStyleMixin({ enemySpriteScaleManager }), formattersMixin, overlayCommonMixin, battleMathMixin, rightPanelModeMixin("right_panel"), steadyHeldItemMixin(vm => vm.get_held_item)],
             
     //DATA & DEFINITIONS
     components: { ClockFrame, FaultsBox, MoveList, PopupBox, GameClock, SettingsPanel, Movepool, SplitsPanel, EnemyTeamPanel, StatTiles, ExpBar, BadgeRow, SpeciesArt, TypeBadges },
@@ -524,7 +541,7 @@ export default defineComponent({
             // "Show Damage" (core/damage): damage, percent and hits to KO in battle, on by default.
             show_damage            : MyStorage['this.show_damage']          ?? true,
             // The move list's three columns in a battle (core/damage/fields.ts).
-            damage_field_1         : MyStorage['this.damage_field_1']       ?? "pct",
+            damage_field_1         : MyStorage['this.damage_field_1']       ?? "none",
             damage_field_2         : MyStorage['this.damage_field_2']       ?? "ko",
             damage_field_3         : MyStorage['this.damage_field_3']       ?? "pp",
             // Webcam Mode (core/logic/webcamMode.ts): the right panel leaves the bottom right corner free.
@@ -2014,10 +2031,16 @@ export default defineComponent({
             return rareCandyValue;
         },
         rareCandyStatusClass(candyKey) {
-            const status = this.rareCandyStatus(candyKey);
-            if (status === true) return "candy-status candy-status--obtained";
-            if (status === false) return "candy-status candy-status--missing";
-            return "candy-status candy-status--unknown";
+            return this.statusPillClass(this.rareCandyStatus(candyKey));
+        },
+        // The Events panel's right column: `events.key_events.*` in the DEPRECATED gen2 mappers (local additions).
+        keyEventStatusClass(eventKey) {
+            const value = this.game?.properties?.events?.key_events?.[eventKey]?.value;
+            return this.statusPillClass(typeof value === "boolean" ? value : null);
+        },
+        // Two colours only (Scott, 2026-11-30): green once done, red otherwise, including when the mapper has no value.
+        statusPillClass(status) {
+            return status === true ? "candy-status candy-status--obtained" : "candy-status candy-status--missing";
         },
         sendObsChapterMarker(chapterName) {
             // Byte-for-byte the same obs-websocket v5 exchange as gen1's; the shared

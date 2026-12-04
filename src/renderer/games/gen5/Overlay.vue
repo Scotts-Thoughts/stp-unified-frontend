@@ -279,7 +279,7 @@
             </div>
             <div v-if="game.properties.meta.state.value == 'No Pokemon'" class="ability">{{pkmn_ability}}</div>
             <div v-else-if="game.properties.meta.state.value != 'No Pokemon'" class="ability">{{pokemon_dynamic_ability}}</div>
-            <div class="heldItem">{{heldItem}}</div>
+            <div class="heldItem">{{steady_held_item}}</div>
             <div class="genericLabels timerLabel">time played at 4x game speed</div>
 
             <!-- Faults -->
@@ -372,6 +372,7 @@ import { speedColorClass, speedLabel, speedLabelOrder } from "~/core/logic/speed
 import { ENEMY_ROW_ART, enemyTeamLayout, enemyTeamView, previewTrainer, trainerPickerOptions, trainerPreviewView, wildPreview } from "./enemyPanel";
 import { isTwoTrainerBattle, secondTeamRows } from "../../core/logic/twoTrainerBattle";
 import { readRightPanelMode, rightPanelModeMixin } from "~/core/overlay/rightPanelMode";
+import { steadyHeldItemMixin } from "~/core/overlay/steadyHeldItem";
 import { soloStyleCopyMixin } from "~/core/overlay/soloStyleCopyMixin";
 import { leadEvolutionMixin } from "~/core/overlay/leadEvolutionMixin";
 import { searchTrainers } from "~/core/logic/trainerPreview";
@@ -459,7 +460,7 @@ const rowMove = (row) => row.move ?? row.Move;
 const rowType = (row) => row.type ?? row.Type;
 
 export default defineComponent({
-    mixins: [enemySpriteStyleMixin({ enemySpriteScaleManager }), formattersMixin, naturesMixin, manualIvsMixin, speciesArtMixin, overlayCommonMixin, battleMathMixin, dsPairMixin, rightPanelModeMixin("right_ui"), soloStyleCopyMixin(MyStorage), leadEvolutionMixin(MyStorage, { dex: (vm) => vm.g5PokemonData, flagsInEvoStateKey: false })],
+    mixins: [enemySpriteStyleMixin({ enemySpriteScaleManager }), formattersMixin, naturesMixin, manualIvsMixin, speciesArtMixin, overlayCommonMixin, battleMathMixin, dsPairMixin, rightPanelModeMixin("right_ui"), steadyHeldItemMixin(vm => vm.heldItem), soloStyleCopyMixin(MyStorage), leadEvolutionMixin(MyStorage, { dex: (vm) => vm.g5PokemonData, flagsInEvoStateKey: false })],
     components: {
         ClockFrame,
         FaultsBox,
@@ -596,7 +597,7 @@ export default defineComponent({
             // "Show Damage" (core/damage): damage, percent and hits to KO in battle, on by default.
             show_damage                  : MyStorage['show_damage']            ?? true,
             // The move list's three columns in a battle (core/damage/fields.ts).
-            damage_field_1               : MyStorage['damage_field_1']         ?? "pct",
+            damage_field_1               : MyStorage['damage_field_1']         ?? "none",
             damage_field_2               : MyStorage['damage_field_2']         ?? "ko",
             damage_field_3               : MyStorage['damage_field_3']         ?? "pp",
             // Webcam Mode (core/logic/webcamMode.ts): the right panel leaves the bottom right corner free.

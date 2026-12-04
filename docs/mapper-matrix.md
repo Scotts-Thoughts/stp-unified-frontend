@@ -39,6 +39,8 @@ PokeAByte's own `docs/HowTo.md` states that the Generation 1 overlay only works 
 | `STANDARD/gen1/pokemon_yellow.xml`, `pokemon_red_blue.xml` | Pokemon Yellow / Red and Blue | `meta.game_name` | **not** usable by gen1 today (it reads `gameName`) |
 | `STANDARD/gen1/pokemon_tcg.xml` | Pokémon Trading Card Game | `game_name` | out of scope |
 
+Both DEPRECATED gen2 mappers carry a local addition (2026-11-30): `events.key_events` (`learned_slowpoketail`, `learned_raticate_tail`, `got_dratini` (Crystal only), `radio_card`, `expn_card`), read by gen2's Events panel in the settings. It is not in the upstream mapper: a mapper reinstall or update drops it, and the panel's right column then stays red. Re-add it from `wEventFlags` (Crystal 0xDA72, G/S 0xD7B7) plus the event index in pret's `constants/event_flags.asm`; the cards are `wPokegearFlags` bits 1 and 3.
+
 Rows marked "?" are confirmed by the gen2/gen3 inventories in Phase 2.1; the queuer's `expectedSelectedGameFromMapperId`
 and the fixture headers are the ground truth for which mapper a recording used.
 

@@ -180,12 +180,21 @@ export interface MoveDamage {
     /** The chance one hit that lands KOs from the target's current HP, no crits: "37%", "100%", "0%"; "—" for no
      *  damage. A move-list column the user can pick (core/damage/fields.ts). */
     koChance: string;
+    /**
+     * How many uses it takes on average to KO from the target's current HP, counting misses (accuracy) and critical
+     * hits, as the move list's "best move" highlight compares them (`bestMoveIndex`). Null when it can't KO within
+     * 9 uses or does no damage.
+     */
+    expectedUses: number | null;
+    /** The average damage of one use that lands (every hit of a multi-hit move added up), 0 for none: breaks a tie
+     *  in `bestMoveIndex` between moves that take as many uses. */
+    meanDamage: number;
     /** Only the percent, for the enemy panel's narrow cells: "41–49%", "Immune", or "". */
     short: string;
     result: DamageResult | null;
 }
 
-const NO_DAMAGE: MoveDamage = { hp: "—", pct: "—", ko: "", koChance: "—", short: "", result: null };
+const NO_DAMAGE: MoveDamage = { hp: "—", pct: "—", ko: "", koChance: "—", expectedUses: null, meanDamage: 0, short: "", result: null };
 const DASH = "–";
 
 /** Whole-number percent: rounded, so 41.2 → 41, 49.6 → 50. */
@@ -201,19 +210,29 @@ export const KO_SHOWN_FROM = 0.1;
  * is counted by the engine when it would be eaten.
  */
 export function koText(r: DamageResult, hp: number, startFull: boolean): string {
-    if (r.kind === "ohko") return "OHKO";
+    if (r.kind === "ohko") return `OHKO ${chanceText(r.hitChance)}`;
     const sure: DamageResult = { ...r, hitChance: 1, critChance: 0, crit: undefined };
     const chances = koChances(sure, Math.max(1, hp), 9, startFull);
-    // The first count with a real chance: "3HKO 1%" reads as three hits when four are what it takes.
+    // The count is the hits it takes when every hit lands, from the first count with a real chance: "3HKO 1%" reads
+    // as three hits when four are what it takes.
     const first = chances.find((c) => c.chance >= KO_SHOWN_FROM);
     if (!first) return "";
     const name = first.uses === 1 ? "OHKO" : `${first.uses}HKO`;
-    if (first.chance >= 0.995) return name;
-    return `${name} ${Math.max(1, Math.round(first.chance * 100))}%`;
+    // The chance is of a KO in that many uses as they really go, misses and crits counted, so a less accurate move
+    // shows it ("3HKO 53%"; Scott, 2026-11-30). `koChances` stops once a KO is all but certain.
+    const real = koChances(r, Math.max(1, hp), first.uses, startFull);
+    const chance = real[Math.min(first.uses, real.length) - 1]?.chance ?? 0;
+    return `${name} ${chanceText(chance)}`;
+}
+
+/** A chance as the KO texts show it: never "0%" for a chance there is, never "100%" for one short of certain. */
+function chanceText(chance: number): string {
+    if (chance >= 0.995) return "100%";
+    return `${Math.min(99, Math.max(1, Math.round(chance * 100)))}%`;
 }
 
 /**
- * The chance one hit KOs from the target's current HP ("KO Chance"), counted as `koText` counts: the hit lands, no
+ * The chance one hit KOs from the target's current HP ("KO Chance"): the hit lands, no
  * critical hit, a healing berry counted. Never "0%" for a chance there is, never "100%" for one short of certain.
  */
 export function koChanceText(r: DamageResult, hp: number, startFull: boolean): string {
@@ -225,22 +244,51 @@ export function koChanceText(r: DamageResult, hp: number, startFull: boolean): s
     return `${Math.min(99, Math.max(1, Math.round(chance * 100)))}%`;
 }
 
+/** Uses looked at by `expectedUsesToKo`: a move that needs more is never the one to pick. */
+const EXPECTED_USES_HORIZON = 9;
+
+/**
+ * The average number of uses to KO from `hp`, misses and critical hits included: the sum over n of the chance it hasn't
+ * KO'd after n uses (n = 0..8), so a 90%-accurate 3HKO move scores worse than a sure one. Null when even 9 uses never
+ * KO. A one-hit-KO move (Fissure, Guillotine...) KOs whenever it lands.
+ */
+export function expectedUsesToKo(r: DamageResult, hp: number, startFull: boolean): number | null {
+    let byUses: number[];
+    if (r.kind === "ohko") {
+        const p = Math.max(0, Math.min(1, r.hitChance));
+        byUses = Array.from({ length: EXPECTED_USES_HORIZON }, (_, i) => 1 - (1 - p) ** (i + 1));
+    } else {
+        byUses = koChances(r, Math.max(1, hp), EXPECTED_USES_HORIZON, startFull).map((c) => c.chance);
+    }
+    if (!byUses.length || !(byUses[byUses.length - 1]! > 0)) return null;
+    // `koChances` stops once a KO is (all but) certain: the uses after it keep its last chance.
+    const last = byUses[byUses.length - 1]!;
+    let total = 1;
+    for (let n = 0; n < EXPECTED_USES_HORIZON - 1; n++) total += 1 - (byUses[n] ?? last);
+    return total;
+}
+
 export function describe(r: DamageResult, defender: BattlerState): MoveDamage {
     if (r.kind === "none" || r.kind === "reflect") return { ...NO_DAMAGE, result: r };
     // "Immune" doesn't fit the move lists' percent columns; "0%" says it there, the enemy panel's line has room.
-    if (r.kind === "immune") return { hp: "0", pct: "0%", ko: "", koChance: "0%", short: "Immune", result: r };
-    if (r.kind === "ohko") return { hp: "OHKO", pct: "100%", ko: "OHKO", koChance: "100%", short: "OHKO", result: r };
+    if (r.kind === "immune") return { hp: "0", pct: "0%", ko: "", koChance: "0%", expectedUses: null, meanDamage: 0, short: "Immune", result: r };
+    if (r.kind === "ohko") return { hp: "OHKO", pct: "100%", ko: koText(r, defender.currentHp, true), koChance: "100%", expectedUses: expectedUsesToKo(r, defender.currentHp, true), meanDamage: defender.currentHp, short: "OHKO", result: r };
     const min = r.hits?.totalMin ?? r.min;
     const max = r.hits?.totalMax ?? r.max;
     if (max <= 0) return { ...NO_DAMAGE, result: r };
     const maxHp = Math.max(1, defender.stats.hp);
     const lo = wholePct((min / maxHp) * 100), hi = wholePct((max / maxHp) * 100);
     const pct = lo === hi ? `${lo}%` : `${lo}${DASH}${hi}%`;
+    const startFull = defender.currentHp >= defender.stats.hp;
+    const ko = koText(r, defender.currentHp, startFull);
     return {
         hp: min === max ? `${min}` : `${min}${DASH}${max}`,
         pct,
-        ko: koText(r, defender.currentHp, defender.currentHp >= defender.stats.hp),
-        koChance: koChanceText(r, defender.currentHp, defender.currentHp >= defender.stats.hp),
+        ko,
+        koChance: koChanceText(r, defender.currentHp, startFull),
+        // Only a move whose KO count is shown can be the best move: crits alone mustn't light up a "—".
+        expectedUses: ko ? expectedUsesToKo(r, defender.currentHp, startFull) : null,
+        meanDamage: (min + max) / 2,
         short: pct,
         result: r,
     };
@@ -290,4 +338,20 @@ function computeMoveDamages(
             return null;
         }
     });
+}
+
+/** What a generation's player move list last showed, for `heldOverFaint` (one per generation). */
+export interface HeldDamage { result: (MoveDamage | null)[] | null }
+export const newHeldDamage = (): HeldDamage => ({ result: null });
+
+/**
+ * The player's move damage against the enemy out, held once that enemy faints: the numbers and the best-move
+ * highlight stay as they were until the next enemy is sent out, so the list doesn't flicker between Pokémon (Scott,
+ * 2026-11-30). No enemy, or one at 0 HP, keeps the last result; a live enemy works it out again. Each generation
+ * empties it when the list leaves damage mode, so the next battle never starts with the last one's numbers.
+ */
+export function heldOverFaint(held: HeldDamage, them: MonInput | null, compute: (them: MonInput) => (MoveDamage | null)[] | null): (MoveDamage | null)[] | null {
+    if (!them || (them.hp != null && them.hp <= 0)) return held.result;
+    held.result = compute(them);
+    return held.result;
 }

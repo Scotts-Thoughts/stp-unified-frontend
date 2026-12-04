@@ -1,8 +1,11 @@
 {
-  "imageScale": 0.6,
-  "imageXOffset": -29,
-  "imageYOffset": 152,
+  "imageScale": 0.53,
+  "imageXOffset": -43,
+  "imageYOffset": 265,
   "imageFlip": false,
-  "overlay_color": "#eec1d0",
-  "ui_saturation": 1.6
+  "overlay_color": "#f2c3d1",
+  "ui_saturation": 1.6,
+  "backgroundBlur": 5.8,
+  "backgroundHue": 180,
+  "finished_run_count": 2
 }

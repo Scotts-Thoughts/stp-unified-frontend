@@ -5,6 +5,7 @@
  *
  *   npm run parity:damage
  */
+import { bestMoveIndex } from "../../src/renderer/core/damage/fields";
 import { readdirSync, readFileSync } from "fs";
 import { join } from "path";
 import { findMove, findSpecies, moveDamages, toStatus, toWeather, type DamageGameData, type MonInput } from "../../src/renderer/core/damage/calc";
@@ -52,18 +53,18 @@ const field = { game: "FireRed and LeafGreen", gen: 3 as const };
 const [tackle, stringShot, nothing] = moveDamages(frlg, field, weedle, spearow, ["Tackle", "String Shot", null]);
 check("gen 3 Tackle HP range", tackle?.hp, "5–7");
 check("gen 3 Tackle percent of 20 HP", tackle?.pct, "25–35%");
-check("gen 3 Tackle KO from 20 HP: 3HKO is only 1% (two top rolls), so 4HKO", tackle?.ko, "4HKO");
+check("gen 3 Tackle KO from 20 HP: 3HKO is only 1% (two top rolls), so 4HKO; its chance counts misses (95% accuracy) and crits", tackle?.ko, "4HKO 85%");
 check("status move shows a dash", [stringShot?.hp, stringShot?.pct, stringShot?.ko], ["—", "—", ""]);
 check("empty slot is null", nothing, null);
 
 // A held Oran Berry heals 10 at half HP, so the same hits take longer.
 const [withOran] = moveDamages(frlg, field, weedle, { ...spearow, item: "Oran Berry" }, ["Tackle"]);
-check("Oran Berry delays the KO", withOran?.ko, "5HKO 78%");
+check("Oran Berry delays the KO", withOran?.ko, "5HKO 69%");
 // From 7 HP left only the top roll (1 in 16) finishes it in one, under the 10% shown; two always do.
 const [lowHp] = moveDamages(frlg, field, weedle, { ...spearow, hp: 7 }, ["Tackle"]);
-check("KO counts from current HP", lowHp?.ko, "2HKO");
+check("KO counts from current HP", lowHp?.ko, "2HKO 91%");
 const [lowHp2] = moveDamages(frlg, field, weedle, { ...spearow, hp: 6 }, ["Tackle"]);
-check("a likely OHKO shows its chance", lowHp2?.ko, "OHKO 94%");
+check("a likely OHKO shows its chance", lowHp2?.ko, "OHKO 89%");
 
 // Gen 1 keeps one Special: the attacker's Special is used for both, and Special-type moves read it.
 const yellow = load("yellow");
@@ -73,6 +74,27 @@ const [shock2] = moveDamages(yellow, { game: "Yellow", gen: 1 }, g1("Pikachu", 4
 check("gen 1 Special defends with the Special stat", shock?.hp !== shock2?.hp, true);
 const immune = moveDamages(yellow, { game: "Yellow", gen: 1 }, g1("Pikachu", 40), g1("Geodude", 40), ["ThunderShock"])[0];
 check("immunity: 0% in the move list, Immune in the enemy panel", [immune?.pct, immune?.short], ["0%", "Immune"]);
+
+// The best-move highlight (core/damage/fields.ts `bestMoveIndex`) counts misses: Thunder's sure OHKO at 70% beats a
+// sure 2HKO; a sure KO beats the same KO with misses; a tie goes to the stronger move; nothing reachable or no PP
+// highlights nothing.
+const geodude = { isPlayer: false, species: "Geodude", level: 12, hp: 9, types: ["Rock", "Rock"],
+    stats: { hp: 32, attack: 22, defense: 30, spattack: 14, spdefense: 14, speed: 10 } } as MonInput;
+const pika = { isPlayer: true, species: "Pikachu", level: 5, stats: { hp: 20, attack: 10, defense: 9, spattack: 11, spdefense: 11, speed: 14 } } as MonInput;
+const g1moves = moveDamages(yellow, { game: "Yellow", gen: 1 }, pika, geodude, ["ThunderShock", "Thunder", "Growl"]);
+check("a sure KO always shows its chance (gen 1's 1/256 miss makes it 99%)", g1moves[0]?.ko, "2HKO 99%");
+check("a sure 2HKO averages about 2 uses", Math.round((g1moves[0]?.expectedUses ?? 0) * 10) / 10, 2);
+check("Thunder (70%) averages fewer uses than ThunderShock here", (g1moves[1]?.expectedUses ?? 9) < (g1moves[0]?.expectedUses ?? 0), true);
+check("best move is Thunder", bestMoveIndex(g1moves), 1);
+check("a status move can't be best", g1moves[2]?.expectedUses, null);
+// 9 ThunderShocks (5-6) can't take 55 HP, so the KO cell is blank; only crits could, and that mustn't light it up.
+const [farShock] = moveDamages(yellow, { game: "Yellow", gen: 1 }, pika, { ...geodude, hp: 55, stats: { ...geodude.stats, hp: 60 } }, ["ThunderShock"]);
+check("no KO shown, so it can't be best", [farShock?.ko, farShock?.expectedUses], ["", null]);
+check("same uses, lower accuracy loses", bestMoveIndex([{ expectedUses: 3 }, { expectedUses: 3.4 }]), 0);
+check("the same uses: the stronger move wins", bestMoveIndex([{ expectedUses: 1, meanDamage: 30 }, { expectedUses: 1, meanDamage: 45 }]), 1);
+check("a full tie still highlights (the first)", bestMoveIndex([{ expectedUses: 2 }, { expectedUses: 2 }]), 0);
+check("out of PP is skipped", bestMoveIndex([{ expectedUses: 2 }, { expectedUses: 3 }], [false, true]), 1);
+check("no KO anywhere highlights nothing", bestMoveIndex([{ expectedUses: null }, null]), null);
 
 if (failed) {
     console.log(`\n${failed} failed`);
