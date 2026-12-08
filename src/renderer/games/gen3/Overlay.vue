@@ -175,7 +175,7 @@
                     <div class="enemyGraphic">
                         <div>
                             <div>
-                                <div class="enemyStatsArea colored-image" :style="`--overlay-color: ${overlay_color}; --url: url(images/gen3/new_ui/enemy_ui/0.svg)`"></div>
+                                <div class="enemyStatsArea colored-image" :style="`filter: saturate(${ui_saturation}); --overlay-color: ${overlay_color}; --url: url(images/gen3/new_ui/enemy_ui/0.svg)`"></div>
                             </div>
                             <img class="enemyStatsArea red-svg" :src="`images/gen3/new_ui/comp/0.svg`">
                             <div>
@@ -222,7 +222,7 @@
                     <div class="colored-image ds" :style="battlePokemonCropWild()" style="--url: url(images/gen3/ui/enemy.svg)"></div>
                     <div class="enemyGraphic">
                         <div>
-                            <div class="enemyStatsArea colored-image" :style="`--overlay-color: ${overlay_color}; --url: url(images/gen3/new_ui/enemy_ui/0.svg)`">
+                            <div class="enemyStatsArea colored-image" :style="`filter: saturate(${ui_saturation}); --overlay-color: ${overlay_color}; --url: url(images/gen3/new_ui/enemy_ui/0.svg)`">
                             </div>
                             <img class="enemyStatsArea" :src="`images/gen3/new_ui/enemy_stats/0.svg`">
                         </div>
@@ -233,10 +233,10 @@
                             <div class="ePkmnSpecies opacityTransition">{{ game.properties.battle.enemyPokemon.species
                                 }}</div>
 
-                            <img v-show="game.properties.battle.enemyPokemon.move1.value != null" class="ds eMoveIconStyle moveIcon1 opacityTransition" :src="`images/gen3/elements/type-icons/${generation_3_moves[move_name(game.properties.battle.enemyPokemon.move1.value)]?.type?.toLowerCase()}.webp`">
-                            <img v-show="game.properties.battle.enemyPokemon.move2.value != null" class="ds eMoveIconStyle moveIcon2 opacityTransition" :src="`images/gen3/elements/type-icons/${generation_3_moves[move_name(game.properties.battle.enemyPokemon.move2.value)]?.type?.toLowerCase()}.webp`">
-                            <img v-show="game.properties.battle.enemyPokemon.move3.value != null" class="ds eMoveIconStyle moveIcon3 opacityTransition" :src="`images/gen3/elements/type-icons/${generation_3_moves[move_name(game.properties.battle.enemyPokemon.move3.value)]?.type?.toLowerCase()}.webp`">
-                            <img v-show="game.properties.battle.enemyPokemon.move4.value != null" class="ds eMoveIconStyle moveIcon4 opacityTransition" :src="`images/gen3/elements/type-icons/${generation_3_moves[move_name(game.properties.battle.enemyPokemon.move4.value)]?.type?.toLowerCase()}.webp`">
+                            <img v-show="game.properties.battle.enemyPokemon.move1.value != null" class="ds eMoveIconStyle moveIcon1 opacityTransition" :src="enemyBattleMoveIcon(game.properties.battle.enemyPokemon.move1.value)">
+                            <img v-show="game.properties.battle.enemyPokemon.move2.value != null" class="ds eMoveIconStyle moveIcon2 opacityTransition" :src="enemyBattleMoveIcon(game.properties.battle.enemyPokemon.move2.value)">
+                            <img v-show="game.properties.battle.enemyPokemon.move3.value != null" class="ds eMoveIconStyle moveIcon3 opacityTransition" :src="enemyBattleMoveIcon(game.properties.battle.enemyPokemon.move3.value)">
+                            <img v-show="game.properties.battle.enemyPokemon.move4.value != null" class="ds eMoveIconStyle moveIcon4 opacityTransition" :src="enemyBattleMoveIcon(game.properties.battle.enemyPokemon.move4.value)">
 
                             <div class="ePkmnMoveStyle ePkmnMove1 opacityTransition">{{
                                 move_name(game.properties.battle.enemyPokemon.move1.value) }}</div>
@@ -446,7 +446,7 @@ import { gen3IsPhysicalType, moveAccuracy as calcMoveAccuracy, moveAccuracyPrevi
 import { bindShortcuts } from "~/core/shortcuts/engine";
 import { addSplitBookmark, sendChapterMarker, shuckieBookmarksEnabled } from "~/core/logic/shuckieBookmarks";
 import { wireGen3ChapterMarkers } from "./chapterMarkers";
-import { realClock, SettleWindow } from "~/core/logic/battleMarkers";
+import { isCriticalGen3Item, wireGen3ItemMarkers } from "./itemMarkers";
 import { latestTimePerTrainer, pickSplitComparison } from "~/core/logic/splitComparison";
 
 // Their later rows in a comparison are rematches, after the run is over.
@@ -454,6 +454,7 @@ const FIRST_OCCURRENCE_ONLY = ["ELITE_FOUR_SIDNEY", "ELITE_FOUR_PHOEBE", "ELITE_
 import { checkMapperForChapterMarkerProperties } from "~/core/logic/chapterMarkerProperties";
 import { markReminderMoves } from "~/core/logic/moveReminder";
 import { clampIvs, IV_MODE } from "~/core/logic/starterIvs";
+import { boxRunExtras, boxRunPid } from "~/core/box/startRun";
 import { revealSplitFolder, splitPath } from "~/core/persistence/splitFiles";
 import { enemySpriteStyleMixin } from "~/core/overlay/enemySpriteStyleMixin";
 import { formattersMixin } from "~/core/overlay/formattersMixin";
@@ -516,6 +517,7 @@ import { gen3MoveByLowerName } from "./moveLookup";
 import { generation_3_moves } from "./data/generation_3_moves.js";
 import { hiddenPowerPowerCalc } from "./data/methods/move_power_functions.js";
 import { hiddenPowerTypeCalc } from "./data/methods/move_power_functions.js";
+import { gen3MonHiddenPowerType, moveIconType } from "~/core/logic/hiddenPowerType";
 import { hiddenpower_type_selector } from "./data/hiddenpower.js";
 import { hiddenpowers } from "./data/hiddenpower-all.js";
 import { log_split } from "./data/autosplitter/autosplitter_functions.js";
@@ -3978,6 +3980,11 @@ export default defineComponent({
                 return
             }
         },
+        /** The enemy out's move icon (the single-Pokémon panel): Hidden Power's type from its IVs, not the table's Normal (2026-12-06). */
+        enemyBattleMoveIcon(move) {
+            const name = this.move_name(move)
+            return `images/gen3/elements/type-icons/${moveIconType(name, this.generation_3_moves[name]?.type, gen3MonHiddenPowerType(this.game.properties.battle.enemyPokemon))}.webp`
+        },
         eHPType(valueToReturn, moveValue, slotIndex) {
             if (moveValue == "Hidden Power") {
                 return this.hiddenPowerTypeCalc(this.game.properties.battle.trainer.team[slotIndex])
@@ -5922,7 +5929,6 @@ export default defineComponent({
         clearInterval(this.emulatorStatsInterval);
         this.timer.stop();
         PubSub.unsubscribe("time_update", this._onTimeUpdate);
-        clearInterval(this._ownedItemsInterval);
         if (this._devKeydown) window.removeEventListener('keydown', this._devKeydown);
         if (this._devMousedown) window.removeEventListener('mousedown', this._devMousedown, true);
     },
@@ -6174,186 +6180,12 @@ export default defineComponent({
             this.game.properties.battle.yourPokemon?.[slot]?.change?.(() => scheduleMoveCheck());
         }
 
-        // ===== OBS chapter markers: Critical Item detection (port from gen2/4/5) =====
-        // Item names in gen3 mapper come in UPPERCASE (e.g. 'LIGHT BALL', 'METAL POWDER');
-        // we normalize both sides for comparison and emit a capitalization_format'd display.
-        const vitaminItems = new Set([
-            'HP UP', 'PROTEIN', 'IRON', 'CARBOS', 'CALCIUM', 'ZINC',
-            'PP UP', 'PP MAX', 'RARE CANDY',
-        ]);
-        const typeBoostHeldItems = new Set([
-            'BLACK BELT', 'BLACKGLASSES', 'CHARCOAL', 'DRAGON FANG', 'HARD STONE',
-            'MAGNET', 'METAL COAT', 'MIRACLE SEED', 'MYSTIC WATER', 'NEVERMELTICE',
-            'POISON BARB', 'SHARP BEAK', 'SILK SCARF', 'SILVERPOWDER', 'SOFT SAND',
-            'SPELL TAG', 'TWISTEDSPOON', 'SEA INCENSE', 'LAX INCENSE',
-        ]);
-        const battleHeldItems = new Set([
-            'BRIGHTPOWDER', 'CHOICE BAND', 'FOCUS BAND', "KING'S ROCK", 'LEFTOVERS',
-            'LIGHT BALL', 'LUCKY EGG', 'LUCKY PUNCH', 'MACHO BRACE', 'METAL POWDER',
-            'QUICK CLAW', 'SCOPE LENS', 'SHELL BELL', 'SOUL DEW', 'STICK', 'THICK CLUB',
-            'WHITE HERB', 'MENTAL HERB',
-        ]);
-        const battleEffectBerries = new Set([
-            'CHERI BERRY', 'CHESTO BERRY', 'PECHA BERRY', 'RAWST BERRY', 'ASPEAR BERRY',
-            'LEPPA BERRY', 'ORAN BERRY', 'PERSIM BERRY', 'LUM BERRY', 'SITRUS BERRY',
-            'FIGY BERRY', 'WIKI BERRY', 'MAGO BERRY', 'AGUAV BERRY', 'IAPAPA BERRY',
-            'LIECHI BERRY', 'GANLON BERRY', 'SALAC BERRY', 'PETAYA BERRY', 'APICOT BERRY',
-            'LANSAT BERRY', 'STARF BERRY', 'ENIGMA BERRY',
-        ]);
-        const isCriticalBagItem = (rawName) => {
-            if (rawName == null || rawName === '') return false;
-            const u = String(rawName).toUpperCase();
-            return vitaminItems.has(u) || typeBoostHeldItems.has(u)
-                || battleHeldItems.has(u) || battleEffectBerries.has(u);
-        };
-
-        // Generous upper bounds covering RSE (20 items / 46 berries) and FRLG (42 items / 43 berries).
-        const POCKET_BOUNDS = { items: 42, berries: 46 };
-        const TMHM_BOUND = 60; // 50 TMs + 8 HMs, padded.
-
-        const readOwnedItemSet = () => {
-            const set = new Set();
-            const bag = this.game?.properties?.player?.bag;
-            if (bag) {
-                for (const pocket of ['items', 'berries']) {
-                    const arr = bag[pocket];
-                    if (!arr) continue;
-                    for (let i = 0; i < POCKET_BOUNDS[pocket]; i++) {
-                        const v = arr[i]?.item?.value;
-                        if (v != null && v !== '') set.add(String(v));
-                    }
-                }
-            }
-            const team = this.game?.properties?.player?.team;
-            if (team) {
-                for (let i = 0; i < 6; i++) {
-                    const v = team[i]?.itemHeld?.value;
-                    if (v != null && v !== '') set.add(String(v));
-                }
-            }
-            return set;
-        };
-
-        const OWNERSHIP_MEMORY_MS = 2000;
-        const lastSeenOwned = new Map();
-        {
-            const now = Date.now();
-            for (const name of readOwnedItemSet()) lastSeenOwned.set(name, now);
-        }
-
-        // Keep timestamps fresh for items the player is sitting on (handles bag↔held moves).
-        this._ownedItemsInterval = setInterval(() => {
-            const now = Date.now();
-            for (const name of readOwnedItemSet()) {
-                if (lastSeenOwned.has(name)) lastSeenOwned.set(name, now);
-            }
-        }, 500);
-
-        // A reset or replay load empties the party and the bag, and the save reloads them: while the lead's
-        // personality value is changing (0 on a reset, the save's on a load, another on a party reorder) and
-        // for 2 s after, the items are only recorded, and an item change inside the window opens it again.
-        const itemSettle = new SettleWindow(realClock, 2000);
-        this.game.properties.player.team[0]?.personalityValue?.change?.(() => itemSettle.kick());
-        const leadLoaded = () => !!this.game.properties.player.team[0]?.personalityValue?.value;
-
-        let ownedCheckTimer = null;
-        const checkForNewOwnedItems = () => {
-            const now = Date.now();
-            const current = readOwnedItemSet();
-            if (!itemSettle.settled || !leadLoaded()) {
-                itemSettle.kick();
-                for (const name of current) lastSeenOwned.set(name, now);
-                return;
-            }
-            for (const name of current) {
-                if (!isCriticalBagItem(name)) continue;
-                const lastSeen = lastSeenOwned.get(name);
-                const isNewlyAcquired = (lastSeen == null) || ((now - lastSeen) > OWNERSHIP_MEMORY_MS);
-                if (isNewlyAcquired) {
-                    const display = (typeof this.capitalization_format === 'function')
-                        ? this.capitalization_format(name)
-                        : name;
-                    const chapterName = "Item - " + display;
-                    console.log("Chapter Detected: " + chapterName);
-                    this.sendObsChapterMarker(chapterName);
-                }
-                lastSeenOwned.set(name, now);
-            }
-        };
-
-        const scheduleOwnedCheck = () => {
-            const now = Date.now();
-            for (const name of readOwnedItemSet()) {
-                const lastSeen = lastSeenOwned.get(name);
-                if (lastSeen != null && (now - lastSeen) <= OWNERSHIP_MEMORY_MS) {
-                    lastSeenOwned.set(name, now);
-                }
-            }
-            if (ownedCheckTimer) clearTimeout(ownedCheckTimer);
-            ownedCheckTimer = setTimeout(() => {
-                ownedCheckTimer = null;
-                checkForNewOwnedItems();
-            }, 100);
-        };
-
-        const bagRoot = this.game?.properties?.player?.bag;
-        if (bagRoot) {
-            for (const pocket of ['items', 'berries']) {
-                const arr = bagRoot[pocket];
-                if (!arr) continue;
-                for (let i = 0; i < POCKET_BOUNDS[pocket]; i++) {
-                    arr[i]?.item?.change?.(() => scheduleOwnedCheck());
-                }
-            }
-        }
-        for (let i = 0; i < 6; i++) {
-            this.game.properties.player.team[i]?.itemHeld?.change?.(() => scheduleOwnedCheck());
-        }
-
-        // TMs/HMs: bag.tmhm[i].item.value is a string like "TM27" or "HM03"; the human-readable
-        // move name comes from g3tmhmMapping. Acquiring a new TM/HM adds a new tmhmIndex to the set.
-        const tmhmArr = bagRoot?.tmhm;
-        if (tmhmArr) {
-            const readTmhmSet = () => {
-                const s = new Set();
-                for (let i = 0; i < TMHM_BOUND; i++) {
-                    const v = tmhmArr[i]?.item?.value;
-                    if (v != null && v !== '') s.add(String(v));
-                }
-                return s;
-            };
-            let lastTmhmSet = readTmhmSet();
-            let tmhmCheckTimer = null;
-            const checkForNewTmhm = () => {
-                const current = readTmhmSet();
-                if (!itemSettle.settled || !leadLoaded()) {
-                    itemSettle.kick();
-                    lastTmhmSet = current;
-                    return;
-                }
-                for (const idx of current) {
-                    if (lastTmhmSet.has(idx)) continue;
-                    const entry = (Array.isArray(this.g3tmhmMapping))
-                        ? this.g3tmhmMapping.find(x => x.tmhmIndex === idx)
-                        : null;
-                    const display = entry ? `${idx} ${entry.Move}` : idx;
-                    const chapterName = "Item - " + display;
-                    console.log("Chapter Detected: " + chapterName);
-                    this.sendObsChapterMarker(chapterName);
-                }
-                lastTmhmSet = current;
-            };
-            const scheduleTmhmCheck = () => {
-                if (tmhmCheckTimer) clearTimeout(tmhmCheckTimer);
-                tmhmCheckTimer = setTimeout(() => {
-                    tmhmCheckTimer = null;
-                    checkForNewTmhm();
-                }, 100);
-            };
-            for (let i = 0; i < TMHM_BOUND; i++) {
-                tmhmArr[i]?.item?.change?.(() => scheduleTmhmCheck());
-            }
-        }
+        // ===== OBS chapter markers: Critical Item ("Item - <name>"): games/gen3/itemMarkers.ts =====
+        wireGen3ItemMarkers({
+            props: this.game.properties,
+            send: (marker) => this.sendObsChapterMarker(marker),
+            display: (name) => this.capitalization_format(name),
+        });
 
         // ===== OBS chapter markers: Rare Candy Used (port from gen2) =====
         // Fires "Rare Candy Used" when, outside battle, the total RARE CANDY count in
@@ -6397,11 +6229,12 @@ export default defineComponent({
 
         // Summed over every slot, so the slot shift when the last candy is used still
         // reads N -> N-1. Names are UPPERCASE in the gen3 mappers.
+        const BAG_ITEM_SLOTS = 42; // FireRed/LeafGreen's; Emerald has 30
         const readRareCandyCount = () => {
             let total = 0;
             const items = this.game?.properties?.player?.bag?.items;
             if (items) {
-                for (let i = 0; i < POCKET_BOUNDS.items; i++) {
+                for (let i = 0; i < BAG_ITEM_SLOTS; i++) {
                     if (String(items[i]?.item?.value ?? '').toUpperCase() === 'RARE CANDY') {
                         total += (items[i]?.quantity?.value ?? 0);
                     }
@@ -6423,9 +6256,9 @@ export default defineComponent({
                 checkCandyCount();
             }, 100);
         };
-        for (let i = 0; i < POCKET_BOUNDS.items; i++) {
-            bagRoot?.items?.[i]?.item?.change?.(() => scheduleCandyCheck());
-            bagRoot?.items?.[i]?.quantity?.change?.(() => scheduleCandyCheck());
+        for (let i = 0; i < BAG_ITEM_SLOTS; i++) {
+            this.game.properties.player.bag?.items?.[i]?.item?.change?.(() => scheduleCandyCheck());
+            this.game.properties.player.bag?.items?.[i]?.quantity?.change?.(() => scheduleCandyCheck());
         }
         this.game.properties.player.team[0]?.level?.change?.((newProp, oldProp) => {
             if ((newProp?.value ?? 0) === (oldProp?.value ?? 0) + 1) onLeadLevelUp();
@@ -6487,7 +6320,7 @@ export default defineComponent({
             if (this.g3stateVariable === 'Base Stats') return;
             for (const [name, count] of current) {
                 if (count <= (previous.get(name) ?? 0)) continue;
-                if (!isCriticalBagItem(name)) continue;
+                if (!isCriticalGen3Item(name)) continue;
                 const display = (typeof this.capitalization_format === 'function')
                     ? this.capitalization_format(name)
                     : name;
@@ -6928,6 +6761,8 @@ export default defineComponent({
             var ivSpA   = starter_ivs.spa
             var ivSpD   = starter_ivs.spd
             var int_ability = this.pkmn_ability == this.game_data.dexData[this.starterString].abilities[1] ? 1 : 0
+            // A boxed Pokemon's run (core/box/startRun.ts): same nature, gender and ability, its shininess.
+            personalityValue = await boxRunPid(3, personalityValue)
 
             //* SET PROPERTIES
             // only recalculate stats when IVs when your starter is received
@@ -6944,6 +6779,7 @@ export default defineComponent({
                         {path: 'player.team.0.int_ability',      value: int_ability, freeze: false},
                     ]),
                 ])
+                await boxRunExtras(3, this)
                 if (this.gameSelection == 'FireRed and LeafGreen' && (this.starterString == 'Mew' || this.starterString == 'Celebi' || this.starterString == 'Jirachi' || this.starterString == 'Deoxys')) {
                     await Promise.all([ 
                         this.game.properties.player.team[0].fateful_encounter.set(true, false), 

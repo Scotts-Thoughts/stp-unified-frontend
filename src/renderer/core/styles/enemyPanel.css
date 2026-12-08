@@ -37,6 +37,18 @@ img[data-stp-fade][data-stp-state="loaded"] {
     pointer-events: none;
 }
 
+/* Webcam Mode's frame slices (EnemyTeamPanel.ts `drawFitted`) overlap by a pixel, so they are see-through as one group
+   and the art in them is drawn solid: the frames' own 0.9 (every generation's `.colored-image` / `.tinted-box`) moves
+   to the group. Two see-through slices on top of each other would show the overlap as a lighter line. */
+.stp-webcam-frames {
+    opacity: 0.9;
+}
+
+.stp-webcam-frames .colored-image,
+.stp-webcam-frames .tinted-box {
+    opacity: 1 !important;
+}
+
 /* An enemy move with its damage under the name (core/overlay/enemyMoveCell.ts): two lines in the row's height, which
    each generation's style.css sets on `.withDamage`. */
 .ePkmnMoveStyle.withDamage {

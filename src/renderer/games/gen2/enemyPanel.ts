@@ -5,6 +5,7 @@
  */
 import { enemyDamageOf, enemyMoveCell } from "~/core/overlay/enemyMoveCell";
 import { enemyMoveDamage } from "./damage";
+import { hiddenPowerTypeFromDvs, moveIconType } from "~/core/logic/hiddenPowerType";
 import type { StyleValue } from "vue";
 import type { EnemyChild, EnemyNode } from "~/core/overlay/EnemyTeamPanel";
 import { ENEMY_STAT_LABELS, enemyLevelText, FAINTED_TEXT, rowOf, type EnemySlotView, type EnemyTeamView } from "~/core/overlay/enemyTeamView";
@@ -136,7 +137,8 @@ export function enemyTeamView(vm: any): EnemyTeamView<Gen2EnemySlot> {
                 const known = vm.enemy_trainer.party[x]?.moves[i] != null;
                 return {
                     known,
-                    icon: known ? `images/gen2/type-icons-circular/${vm.g2MoveData[vm.move_name(props.battle.trainer.team[x][`move${i + 1}`]?.value)]?.Type?.toLowerCase()}.webp` : undefined,
+                    // Hidden Power's type from the Pokémon's DVs in memory (core/logic/hiddenPowerType.ts).
+                    icon: known ? `images/gen2/type-icons-circular/${moveIconType(vm.move_name(props.battle.trainer.team[x][`move${i + 1}`]?.value), vm.g2MoveData[vm.move_name(props.battle.trainer.team[x][`move${i + 1}`]?.value)]?.Type, hiddenPowerTypeFromDvs(mon))}.webp` : undefined,
                     name: vm.move_name(mon[`move${i + 1}`]?.value),
                     damage: enemyDamageOf(damage, i),
                 };
@@ -219,7 +221,7 @@ export function trainerPreviewView(vm: any, trainer: PreviewTrainer): EnemyTeamV
             ],
             moves: [0, 1, 2, 3].map((i) => {
                 const name = vm.move_name(mon.moves[i]);
-                return { known: mon.moves[i] != null, icon: `images/gen2/type-icons-circular/${vm.g2MoveData[name]?.Type?.toLowerCase()}.webp`, name, damage: enemyDamageOf(damage, i) };
+                return { known: mon.moves[i] != null, icon: `images/gen2/type-icons-circular/${moveIconType(name, vm.g2MoveData[name]?.Type, mon.hiddenPowerType)}.webp`, name, damage: enemyDamageOf(damage, i) };
             }),
             stats: vm.stat_object.map((stat: any, i: number) => ({
                 value: statMode === 0 ? dex?.[stat.base_stat_path] : mon.stats[STAT_FIELDS[i]],

@@ -1,4 +1,5 @@
 import { loadStyleFiles } from "../../core/persistence/styleFiles";
+import { boxStyleGet, boxStyleSet } from "~/core/box/boxStyle";
 import { createStyleSettingsStore, type StyleSettingsStore } from "~/core/persistence/styleSettings";
 
 /**
@@ -101,7 +102,9 @@ function manager(): StyleSettingsStore {
  */
 export const MyStorage: Record<string, any> = new Proxy({} as Record<string, any>, {
     set: (_, prop: string, value) => {
-        manager().set(prop, value);
+        const m = manager();
+        // A loaded custom starter keeps its own look (core/box/boxStyle.ts).
+        m.set(prop, m.isStyleSettingsKey(prop) ? boxStyleSet(4, prop, value, () => m.get(prop)) : value);
         return true;
     },
     get: (_, prop: string | symbol) => {
@@ -111,7 +114,8 @@ export const MyStorage: Record<string, any> = new Proxy({} as Record<string, any
         if (prop === "entries") return () => [];
         if (prop === "keys") return () => [];
         if (prop === "has") return (key: string) => manager().get(key) === null;
-        return manager().get(prop);
+        const m = manager();
+        return m.isStyleSettingsKey(prop) ? boxStyleGet(4, prop, m.get(prop)) : m.get(prop);
     },
 });
 

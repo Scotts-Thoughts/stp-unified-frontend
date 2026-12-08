@@ -29,6 +29,8 @@ export interface PreviewPokemon {
     artSuffix?: string;
     moves: string[];
     stats: PreviewStats;
+    /** Hidden Power's type from the Pokémon's IVs/DVs, where the preview reads it from memory (the wild panel). */
+    hiddenPowerType?: string | null;
 }
 
 export interface PreviewTrainer {

@@ -12,3 +12,6 @@ tools/reports/
 tools/baselines/
 tools/sandbox/
 __pycache__/
+
+# tools/shiny/build-shiny-reference.py downloads
+tools/shiny/.cache/

@@ -15,6 +15,7 @@ import { fitTrainerHeader } from "~/core/logic/trainerHeader";
 import type { EnemyRowArt } from "~/core/logic/webcamMode";
 import { enemyDamageOf, enemyMoveCell } from "~/core/overlay/enemyMoveCell";
 import { enemyMoveDamage } from "./damage";
+import { gen3MonHiddenPowerType, moveIconType } from "~/core/logic/hiddenPowerType";
 
 /**
  * Where `images/gen3/ui/enemy.svg` draws the rows (outer edges, black outline included) and how far the rounded corners (and the highlight in the
@@ -115,6 +116,8 @@ const MODIFIED: [stat: string, field: string, stage: string][] = [
 ];
 export interface Gen3EnemyTeam extends EnemyTeamView<Gen3EnemySlot> {
     overlayColor: unknown;
+    /** The "UI saturation" setting, for the coloured row art (as the panel frame and the player side use it). */
+    uiSaturation: unknown;
     /** Two trainers are being fought (Emerald). */
     double?: boolean;
 }
@@ -192,7 +195,8 @@ export function enemyTeamView(vm: any): Gen3EnemyTeam {
             level: pokemon?.level,
             ability: pokemon?.ability,
             moves: [0, 1, 2, 3].map((i) => moves[i]
-                ? { known: true, icon: `images/gen3/elements/type-icons/${vm.generation_3_moves[moves[i]]?.type?.toLowerCase()}.webp`, name: moves[i], damage: enemyDamageOf(damage, i) }
+                // Hidden Power's type from the Pokémon's IVs in memory (core/logic/hiddenPowerType.ts).
+                ? { known: true, icon: `images/gen3/elements/type-icons/${moveIconType(moves[i], vm.generation_3_moves[moves[i]]?.type, gen3MonHiddenPowerType(mon))}.webp`, name: moves[i], damage: enemyDamageOf(damage, i) }
                 : { known: false, name: moves[i] }),
             mods: MODS.map(([property]) => ({
                 text: vm.stat_mod(enemy[property].value),
@@ -211,6 +215,7 @@ export function enemyTeamView(vm: any): Gen3EnemyTeam {
         slots: orderSlots(slots, table ? sendOutOrder(vm, table.party, true) : null),
         speedShown: vm.speed_comparison_toggle == true,
         overlayColor: vm.overlay_color,
+        uiSaturation: vm.ui_saturation,
     };
 }
 
@@ -264,7 +269,7 @@ export function trainerPreviewView(vm: any, trainer: PreviewTrainer): Gen3EnemyT
             level: mon.level,
             ability: mon.ability,
             moves: [0, 1, 2, 3].map((i) => mon.moves[i]
-                ? { known: true, icon: `images/gen3/elements/type-icons/${vm.generation_3_moves[mon.moves[i]]?.type?.toLowerCase()}.webp`, name: mon.moves[i], damage: enemyDamageOf(damage, i) }
+                ? { known: true, icon: `images/gen3/elements/type-icons/${moveIconType(mon.moves[i], vm.generation_3_moves[mon.moves[i]]?.type, mon.hiddenPowerType)}.webp`, name: mon.moves[i], damage: enemyDamageOf(damage, i) }
                 : { known: false, name: undefined }),
             mods: MODS.map(() => ({ text: "", shown: false })),
             evs,
@@ -278,6 +283,7 @@ export function trainerPreviewView(vm: any, trainer: PreviewTrainer): Gen3EnemyT
         slots: orderSlots(slots, trainerTable(vm)?.[vm.examined_trainer]?.is_double_battle ? null : sendOutOrder(vm, trainer.party, false)),
         speedShown: vm.speed_comparison_toggle == true,
         overlayColor: vm.overlay_color,
+        uiSaturation: vm.ui_saturation,
     };
 }
 
@@ -291,7 +297,7 @@ function slotNodes(view: Gen3EnemyTeam, slot: Gen3EnemySlot): EnemyChild[] {
     return [
         {
             children: [
-                { style: slot.styles.ui, children: [{ class: "enemyStatsArea colored-image", style: `--overlay-color: ${view.overlayColor}; --url: url(images/gen3/new_ui/enemy_ui/${row}.svg)` }] },
+                { style: slot.styles.ui, children: [{ class: "enemyStatsArea colored-image", style: `filter: saturate(${view.uiSaturation}); --overlay-color: ${view.overlayColor}; --url: url(images/gen3/new_ui/enemy_ui/${row}.svg)` }] },
                 { tag: "img", class: ["enemyStatsArea", slot.speed.svgClass], src: `images/gen3/new_ui/comp/${row}.svg` },
                 { style: slot.styles.ui, children: [{ tag: "img", style: slot.styles.statsArt, class: "enemyStatsArea", src: `images/gen3/new_ui/enemy_stats/${row}.svg` }] },
             ],

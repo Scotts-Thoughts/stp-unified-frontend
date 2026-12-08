@@ -58,6 +58,7 @@
     "parity:replay-splits": "tsx --tsconfig tsconfig.web.json tools/parity/replay-splits-selftest.ts",
     "parity:ohko": "tsx tools/parity/ohko-selftest.ts",
     "parity:reset-guard": "tsx tools/parity/reset-guard-selftest.ts",
+    "parity:box": "tsx --tsconfig tsconfig.web.json tools/parity/box-selftest.ts",
     "parity:profiles": "tsx tools/parity/profile-router-selftest.ts",
     "parity:ev-gauge": "tsx tools/parity/ev-gauge-selftest.ts",
     "parity:speed": "tsx tools/parity/battle-speed-selftest.ts",

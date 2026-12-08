@@ -160,7 +160,7 @@
                     <div class="colored-image ds" :style="`height: 233px; filter: saturate(${ui_saturation}) drop-shadow(0px 0px 1px #000000)`" style="--url: url(images/gen4/new_ui/enemy.svg)"></div>
                     <div>
                         <div>
-                            <div class="enemyStatsArea colored-image" :style="`--overlay-color: ${overlay_color}; --url: url(images/gen4/new_ui/enemy_moves/0.svg)`"></div>
+                            <div class="enemyStatsArea colored-image" :style="`filter: saturate(${ui_saturation}); --overlay-color: ${overlay_color}; --url: url(images/gen4/new_ui/enemy_moves/0.svg)`"></div>
                         </div>
                         <img class="enemyStatsArea eFaintTransition red-svg" :src="`images/gen4/new_ui/comp/0.svg`">
                         <img :src="`images/gen4/new_ui/stats/0.svg`" class="enemyPng eFaintTransition">
@@ -431,6 +431,7 @@ import { checkMapperForChapterMarkerProperties } from "~/core/logic/chapterMarke
 import { markReminderMoves } from "~/core/logic/moveReminder";
 import { formatStage } from "~/core/logic/statFormat";
 import { clampIvs, IV_MODE } from "~/core/logic/starterIvs";
+import { boxRunExtras, boxRunPid } from "~/core/box/startRun";
 import { revealSplitFolder, splitPath } from "~/core/persistence/splitFiles";
 import { enemySpriteStyleMixin } from "~/core/overlay/enemySpriteStyleMixin";
 import { formattersMixin } from "~/core/overlay/formattersMixin";
@@ -5051,8 +5052,9 @@ export default defineComponent({
         },
         getMoveType(x) {
             const move = this.platinum_moves[this.getMove(x)]?.Move
-            if (move == 'Natural Gift') {
-                return this.moveType(move).toLowerCase()
+            // Hidden Power's type comes from the Pokémon's IVs (moveType), not the move table's Normal (2026-12-06).
+            if (move == 'Natural Gift' || move == 'Hidden Power') {
+                return this.moveType(move)?.toLowerCase()
             }
             else {
                 return this.platinum_moves[this.getMove(x)]?.Type.toLowerCase()
@@ -7836,6 +7838,8 @@ export default defineComponent({
                 }
             }
             
+            // A boxed Pokemon's run (core/box/startRun.ts): same nature, gender and ability, its shininess.
+            personalityValue = await boxRunPid(4, personalityValue)
             const ability   = this.pkmn_ability
             const species   = this.starter
             const pkmnData  = this.g4PokemonData[this.starter]
@@ -7884,6 +7888,7 @@ export default defineComponent({
                     {path: 'player.team.0.ivs.special_defense', value: ivSpD, freeze: false},
                 ]),
             ])
+            await boxRunExtras(4, this)
             if (this.game.properties.meta.game_name.value == "Platinum") {
                 await Promise.all([
                     this.game.setBits([

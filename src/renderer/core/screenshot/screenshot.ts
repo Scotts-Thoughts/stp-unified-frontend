@@ -11,8 +11,9 @@ import type { ShortcutAction } from "../shortcuts/types";
  * - The game picture is Super Shuckie's `GET /screenshot` (docs/external-contracts.md §3): the
  *   raw screens at the console's own size, a DS's two stacked top first. It needs Super
  *   Shuckie's **Enable external commands**, nothing else.
- * - The overlay is the window's own picture (`screenshot:capture`, src/main/screenshot.ts),
- *   stretched to 1920x1080 if the window is another size.
+ * - The overlay is drawn fresh at 1920x1080 whatever the window's size or display scaling
+ *   (`screenshot:capture`, src/main/screenshot.ts); only if that fails is the window's own
+ *   picture stretched to fit.
  * - Each screen is scaled into its box with sharp pixels, and covers whatever the overlay draws
  *   there (the green box, gen1's settings panel), as in OBS.
  * - Saved to `<appRoot>/screenshots/<name>.png` (`screenshotName`) and copied to the clipboard.

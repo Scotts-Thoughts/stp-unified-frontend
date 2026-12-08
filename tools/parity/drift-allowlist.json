@@ -885,9 +885,9 @@
     {
       "section": "methods",
       "name": "getMoveType",
-      "reason": "UNREVIEWED: gen4 | gen5 (gen4 9L, gen5 9L)",
+      "reason": "gen5 sends every move through moveType (Weather Ball, Hidden Power, Natural Gift); gen4 sends only Natural Gift and Hidden Power (its type from the IVs, 2026-12-06) and reads the rest from platinum_moves, so gen4's Weather Ball icon stays Normal.",
       "bodies": {
-        "gen4": "88c99e21a212",
+        "gen4": "c63dee53e4d6",
         "gen5": "3af7feb0f47c"
       }
     },

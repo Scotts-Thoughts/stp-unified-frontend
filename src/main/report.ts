@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "fs";
 import { join, relative } from "path";
-import { deflateRawSync } from "zlib";
 import { app, ipcMain, shell, type BrowserWindow } from "electron";
 import { appRoot, userDataRoot } from "./paths";
 import type { ReportPayload } from "../shared/report";
+import { buildZip, type ZipEntry } from "./zip";
 
 /**
  * The "Report" button (core/report/ReportButton.vue): everything someone needs to send
@@ -67,82 +67,6 @@ export function startReportLog(window: BrowserWindow): void {
     contents.on("render-process-gone", (_event, details) => push(`${stamp()} [page] renderer gone: ${details.reason} (exit ${details.exitCode})`));
     contents.on("unresponsive", () => push(`${stamp()} [page] not responding`));
     contents.on("responsive", () => push(`${stamp()} [page] responding again`));
-}
-
-// --- the zip: stored or deflated entries, no library ------------------------------
-
-const CRC_TABLE = (() => {
-    const table = new Uint32Array(256);
-    for (let n = 0; n < 256; n++) {
-        let c = n;
-        for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-        table[n] = c >>> 0;
-    }
-    return table;
-})();
-
-function crc32(data: Buffer): number {
-    let c = 0xffffffff;
-    for (let i = 0; i < data.length; i++) c = CRC_TABLE[(c ^ data[i]) & 0xff] ^ (c >>> 8);
-    return (c ^ 0xffffffff) >>> 0;
-}
-
-interface ZipEntry {
-    name: string;
-    data: Buffer;
-}
-
-/** A plain zip (PKZIP 2.0, UTF-8 names). PNGs are stored as they are; everything else is deflated. */
-function buildZip(entries: ZipEntry[], when: Date): Buffer {
-    const time = (when.getHours() << 11) | (when.getMinutes() << 5) | (when.getSeconds() >> 1);
-    const date = ((when.getFullYear() - 1980) << 9) | ((when.getMonth() + 1) << 5) | when.getDate();
-    const locals: Buffer[] = [];
-    const centrals: Buffer[] = [];
-    let offset = 0;
-    for (const entry of entries) {
-        const name = Buffer.from(entry.name, "utf-8");
-        const store = entry.name.endsWith(".png");
-        const body = store ? entry.data : deflateRawSync(entry.data);
-        const crc = crc32(entry.data);
-
-        const local = Buffer.alloc(30);
-        local.writeUInt32LE(0x04034b50, 0);
-        local.writeUInt16LE(20, 4);
-        local.writeUInt16LE(0x0800, 6); // UTF-8 name
-        local.writeUInt16LE(store ? 0 : 8, 8);
-        local.writeUInt16LE(time, 10);
-        local.writeUInt16LE(date, 12);
-        local.writeUInt32LE(crc, 14);
-        local.writeUInt32LE(body.length, 18);
-        local.writeUInt32LE(entry.data.length, 22);
-        local.writeUInt16LE(name.length, 26);
-        locals.push(local, name, body);
-
-        const central = Buffer.alloc(46);
-        central.writeUInt32LE(0x02014b50, 0);
-        central.writeUInt16LE(20, 4);
-        central.writeUInt16LE(20, 6);
-        central.writeUInt16LE(0x0800, 8);
-        central.writeUInt16LE(store ? 0 : 8, 10);
-        central.writeUInt16LE(time, 12);
-        central.writeUInt16LE(date, 14);
-        central.writeUInt32LE(crc, 16);
-        central.writeUInt32LE(body.length, 20);
-        central.writeUInt32LE(entry.data.length, 24);
-        central.writeUInt16LE(name.length, 28);
-        central.writeUInt32LE(offset, 42);
-        centrals.push(central, name);
-
-        offset += local.length + name.length + body.length;
-    }
-    const centralSize = centrals.reduce((sum, part) => sum + part.length, 0);
-    const end = Buffer.alloc(22);
-    end.writeUInt32LE(0x06054b50, 0);
-    end.writeUInt16LE(entries.length, 8);
-    end.writeUInt16LE(entries.length, 10);
-    end.writeUInt32LE(centralSize, 12);
-    end.writeUInt32LE(offset, 16);
-    return Buffer.concat([...locals, ...centrals, end]);
 }
 
 // --- the report -------------------------------------------------------------------

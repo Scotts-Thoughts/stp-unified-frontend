@@ -1,4 +1,6 @@
 import type { GameModule } from "~/core/game/GameModule";
+import { gen2BoxParty } from "./boxParty";
+import { gen2BoxStart } from "./boxStart";
 import { moduleBase } from "~/core/game/ModuleManifest";
 import { gen2Manifest } from "./manifest";
 import { autosplitter } from "./data/autosplitter.js";
@@ -91,4 +93,7 @@ export const gen2: GameModule = {
     },
     persistence: { legacyAppName: "stp-generation2-overlay" },
     logCopyVariant: "gen2",
+    // The Pokémon box's party reader (core/box/).
+    boxParty: gen2BoxParty,
+    boxStart: gen2BoxStart,
 };

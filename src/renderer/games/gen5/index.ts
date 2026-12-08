@@ -1,4 +1,6 @@
 import type { GameModule } from "~/core/game/GameModule";
+import { gen5BoxParty } from "./boxParty";
+import { gen5BoxStart } from "./boxStart";
 import { moduleBase } from "~/core/game/ModuleManifest";
 import { joinStyleSheets } from "~/core/styles/joinStyleSheets";
 import { gen5Manifest } from "./manifest";
@@ -95,4 +97,7 @@ export const gen5: GameModule = {
     },
     persistence: { legacyAppName: "gen5-overlay-app" },
     logCopyVariant: "gen5",
+    // The Pokémon box's party reader (core/box/).
+    boxParty: gen5BoxParty,
+    boxStart: gen5BoxStart,
 };

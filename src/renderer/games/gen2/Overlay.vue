@@ -380,6 +380,7 @@ import { addSplitBookmark, sendChapterMarker, shuckieBookmarksEnabled } from "~/
 import { latestTimePerTrainer, pickSplitComparison } from "~/core/logic/splitComparison";
 import { markReminderMoves } from "~/core/logic/moveReminder";
 import { clampDvs, clampStat, DV_MAX, gen12Stat, gen2Gender, gen2HiddenPower, hpDv as hpDvOf, IV_MODE } from "~/core/logic/starterIvs";
+import { boxRunExtras } from "~/core/box/startRun";
 import { revealSplitFolder, splitPath } from "~/core/persistence/splitFiles";
 import { enemySpriteStyleMixin } from "~/core/overlay/enemySpriteStyleMixin";
 import { formattersMixin } from "~/core/overlay/formattersMixin";
@@ -5213,6 +5214,8 @@ export default defineComponent({
             if (newProp.value != 5 || (oldProp?.value ?? 0) != 0) return
             if (this.game.properties.overworld.mapGroup.value != "NEW BARK" || this.game.properties.overworld.mapNumber.value != 5) return
             await this.write_manual_starter_dvs()
+            // A boxed Pokemon's run (core/box/startRun.ts): its nickname, and its trainer ID if kept.
+            await boxRunExtras(2, this)
         })
 
         //Hidden Power

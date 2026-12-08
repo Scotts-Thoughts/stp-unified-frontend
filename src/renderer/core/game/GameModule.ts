@@ -2,6 +2,8 @@ import type { Component } from "vue";
 import type { MapperProfile } from "../mapper/MapperProfile";
 import type { ShortcutAction } from "../shortcuts/types";
 import type { ControlRoutes } from "../control/useControlServer";
+import type { BoxPartyReader } from "../box/read";
+import type { BoxStarterHooks } from "../box/startRun";
 
 /**
  * The contract every generation implements (plan section 2, "GameModule").
@@ -164,4 +166,15 @@ export interface GameModule {
     };
     /** Which `logCopy` the autosplitter uses (known-legacy-bugs.md #21). */
     logCopyVariant: "gen1" | "gen2" | "gen3" | "gen4" | "gen5" | "gen6";
+    /**
+     * Reads the loaded game's party for the Pokémon box (core/box/, `games/genN/boxParty.ts`):
+     * the Box window's "Import from party" and the end-of-run boxing. Absent where there is
+     * no reader yet (gen6/gen7), and the Box window says so.
+     */
+    boxParty?: BoxPartyReader;
+    /**
+     * "Start a run with this" (core/box/startRun.ts, `games/genN/boxStart.ts`): fills the overlay's
+     * starter settings from a boxed Pokémon of this generation, and puts them back on unload.
+     */
+    boxStart?: BoxStarterHooks;
 }

@@ -3,6 +3,7 @@ import { loadAppSettings, saveAppSettings, dataPath } from "./helper/files";
 import { deepMerge } from "./helper/merge";
 import { findLegacySpeciesEntry } from "~/logic/legacyStorage";
 import { textures } from "~/data/textures";
+import { boxStyleGen1Load, boxStyleGen1Save } from "~/core/box/boxStyle";
 import { hasUntouchedFilters, textureLook, texturePath } from "~/core/overlay/textureLooks";
 
 const SETTINGS_FILE_NAME = "settings.json";
@@ -40,7 +41,8 @@ export const useGameSpeciesData = defineStore("game_species_data", {
 			if (!game || !starter) {
 				return;
 			}
-			await saveAppSettings(dataPath(game, starter), SETTINGS_FILE_NAME, this.$state);
+			// A loaded custom starter keeps its own look; the species file keeps the species' (core/box/boxStyle.ts).
+			await saveAppSettings(dataPath(game, starter), SETTINGS_FILE_NAME, boxStyleGen1Save(game, starter, this.$state));
 		},
 		/**
 		 * Loads the complete state from `%APPDATA%/data/${game}/${starter}/settings.json`.
@@ -60,6 +62,7 @@ export const useGameSpeciesData = defineStore("game_species_data", {
 			if (loaded && JSON.stringify(next.styling) === JSON.stringify(defaults.styling)) {
 				next.styling = presetStyling(game, starter) ?? next.styling;
 			}
+			next.styling = boxStyleGen1Load(game, starter, next.styling);
 			applyTextureLook(next.styling);
 			// Replace the state in one go so that subscribers get a single, synchronous notification.
 			this.$patch((state) => { Object.assign(state, next); });
@@ -71,9 +74,9 @@ export const useGameSpeciesData = defineStore("game_species_data", {
 			}
 			const defaults = defaultGameSpeciesSettings();
 			const loaded = await loadAppSettings<Partial<GameSpeciesData>>(dataPath(game, starter), SETTINGS_FILE_NAME);
-			const styling = loaded?.styling
+			const styling = boxStyleGen1Load(game, starter, loaded?.styling
 				? deepMerge(defaults.styling, loaded.styling)
-				: (presetStyling(game, starter) ?? defaults.styling);
+				: (presetStyling(game, starter) ?? defaults.styling));
 			applyTextureLook(styling);
 			this.$patch((state) => { state.styling = styling; });
 		},

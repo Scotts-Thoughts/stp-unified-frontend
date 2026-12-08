@@ -186,7 +186,7 @@
                     <div class="colored-image ds" :style="`height: 233px; filter: saturate(${ui_saturation}) drop-shadow(0px 0px 1px #000000)`" style="--url: url(images/gen5/ui/opponent.svg)"></div>
                     <div>
                         <img class="canvas eFaintTransition red-svg" style="left: -1px;" :src="`images/gen5/ui/speed_comp/0.svg`">
-                        <div class="colored-image" :style="`--overlay-color: ${overlay_color}; --url: url(images/gen5/ui/enemy_ui/0.svg)`"></div>
+                        <div class="colored-image" :style="`filter: saturate(${ui_saturation}); --overlay-color: ${overlay_color}; --url: url(images/gen5/ui/enemy_ui/0.svg)`"></div>
                         <img :src="`images/gen5/enemy-area/stats/${ui_type_color_modifier}/0.svg`" class="enemyPng eFaintTransition">
                     </div>
                     <div class="enemyGraphic">
@@ -399,6 +399,7 @@ import { pickSplitComparison } from "~/core/logic/splitComparison";
 import { checkMapperForChapterMarkerProperties } from "~/core/logic/chapterMarkerProperties";
 import { markReminderMoves } from "~/core/logic/moveReminder";
 import { clampIvs, IV_MODE } from "~/core/logic/starterIvs";
+import { boxRunGen5Bytes } from "~/core/box/startRun";
 import { formatStage } from "~/core/logic/statFormat";
 import { revealSplitFolder, splitPath } from "~/core/persistence/splitFiles";
 import { sendVirtualKey } from "~/core/window/virtualKeys";
@@ -444,7 +445,7 @@ import { tmhm } from "./data/misc/tmhm.js";
 import { trainers_black } from "./data/trainers/black.js";
 import { typeBoostingItems } from "./data/typeBoostingItems.js";
 import { wireGen5ChapterMarkers } from "./chapterMarkers";
-import { realClock, SettleWindow } from "~/core/logic/battleMarkers";
+import { isCriticalGen5Item, wireGen5ItemMarkers } from "./itemMarkers";
 import { typeData } from "./data/type-effectiveness.js";
 import { typeEffectivenessArray } from "./data/type effectiveness array.js";
 import { unobtainable_moves_object } from "./data/moves/unobtainable_moves.js";
@@ -3637,6 +3638,9 @@ export default defineComponent({
             byteArrayDecrypted[0x96] = spe // set speed
             byteArrayDecrypted[0x98] = spa // set special_attack
             byteArrayDecrypted[0x9A] = spd // set special_defense
+
+            // A boxed Pokemon's run (core/box/startRun.ts): its shininess, nickname and OT.
+            boxRunGen5Bytes(byteArrayDecrypted)
 
             // Reencrypt the data
             let byteArrayReencrypted = this.encrypt_byte_data(byteArrayDecrypted)
@@ -7610,7 +7614,6 @@ export default defineComponent({
         clearInterval(this.emulatorStatsInterval);
         this.timer.stop();
         PubSub.unsubscribe("time_update", this._onTimeUpdate);
-        clearInterval(this._ownedItemsInterval);
         if (this._devKeydown) window.removeEventListener('keydown', this._devKeydown);
         if (this._devMousedown) window.removeEventListener('mousedown', this._devMousedown, true);
     },
@@ -8230,219 +8233,11 @@ export default defineComponent({
             this.game.properties.battle.player.active_pokemon?.moves?.[i]?.move?.change(() => scheduleMoveCheck());
         }
 
-        // CRITICAL ITEM CHAPTER MARKERS
-        // Fires "Item - <name>" when the player obtains a critical item across any of the gen5
-        // bag pockets (items / medicine / balls / tmhm / berries / battle_items / key_items)
-        // or onto a team member's held slot. Uses the mapper's exact item casing.
-        const vitaminItems = new Set([
-            'HP Up', 'Protein', 'Iron', 'Carbos', 'Calcium', 'Zinc',
-            'PP Up', 'PP Max', 'Rare Candy'
-        ]);
-        // Type boosters (held-item damage multipliers). Sourced from typeBoostingItems with the
-        // mapper-correct casing already baked in.
-        const typeBoosterItems = new Set(Object.keys(typeBoostingItems));
-        // Gems (gen5 single-use type boosters).
-        const gemItems = new Set([
-            'Normal Gem', 'Fire Gem', 'Water Gem', 'Electric Gem', 'Grass Gem', 'Ice Gem',
-            'Fighting Gem', 'Poison Gem', 'Ground Gem', 'Flying Gem', 'Psychic Gem',
-            'Bug Gem', 'Rock Gem', 'Ghost Gem', 'Dragon Gem', 'Dark Gem', 'Steel Gem'
-        ]);
-        // Power / battle held items that meaningfully change a run. Casing matches the gen5 mapper.
-        const powerHeldItems = new Set([
-            'Choice Band', 'Choice Scarf', 'Choice Specs',
-            'Life Orb', 'Expert Belt', 'Wise Glasses', 'Muscle Band',
-            'Macho Brace', 'Zoom Lens', 'Wide Lens', 'Scope Lens',
-            'Razor Claw', 'Razor Fang', 'Quick Claw', "King's Rock",
-            'Bright Powder', 'Light Ball', 'Lucky Punch', 'Stick',
-            'Thick Club', 'Metal Powder', 'Quick Powder',
-            'DeepSeaScale', 'DeepSeaTooth',
-            'Light Clay', 'Damp Rock', 'Heat Rock', 'Smooth Rock', 'Icy Rock',
-            'Toxic Orb', 'Flame Orb', 'Iron Ball', 'Lagging Tail', 'Sticky Barb',
-            'Black Sludge', 'Big Root', 'Shell Bell', 'Leftovers',
-            'Mental Herb', 'White Herb', 'Power Herb',
-            'Focus Sash', 'Focus Band',
-            'Lax Incense', 'Sea Incense', 'Wave Incense', 'Odd Incense',
-            'Rock Incense', 'Rose Incense', 'Full Incense', 'Pure Incense',
-            'Lucky Egg', 'Amulet Coin', 'Cleanse Tag', 'Soothe Bell',
-            'Metronome', 'Eviolite',
-            'Float Stone', 'Air Balloon', 'Rocky Helmet', 'Eject Button',
-            'Red Card', 'Binding Band', 'Ring Target', 'Absorb Bulb', 'Cell Battery'
-        ]);
-        // EV-training held items.
-        const evBoosterItems = new Set([
-            'Power Weight', 'Power Bracer', 'Power Belt',
-            'Power Lens', 'Power Band', 'Power Anklet'
-        ]);
-        // Berries with battle effects (status cures, healing, pinch, type-resist, jaboca/rowap).
-        // Filler/contest/EV-reduction berries are intentionally omitted as they're not run-critical.
-        const berryItems = new Set([
-            'Cheri Berry', 'Chesto Berry', 'Pecha Berry', 'Rawst Berry', 'Aspear Berry',
-            'Leppa Berry', 'Oran Berry', 'Persim Berry', 'Lum Berry', 'Sitrus Berry',
-            'Figy Berry', 'Wiki Berry', 'Mago Berry', 'Aguav Berry', 'Iapapa Berry',
-            'Occa Berry', 'Passho Berry', 'Wacan Berry', 'Rindo Berry', 'Yache Berry',
-            'Chople Berry', 'Kebia Berry', 'Shuca Berry', 'Coba Berry', 'Payapa Berry',
-            'Tanga Berry', 'Charti Berry', 'Kasib Berry', 'Haban Berry', 'Colbur Berry',
-            'Babiri Berry', 'Chilan Berry',
-            'Liechi Berry', 'Ganlon Berry', 'Salac Berry', 'Petaya Berry', 'Apicot Berry',
-            'Lansat Berry', 'Starf Berry', 'Enigma Berry',
-            'Micle Berry', 'Custap Berry', 'Jaboca Berry', 'Rowap Berry'
-        ]);
-        // Pre-evolution stones / soft-evolution items that gate access to forms.
-        const evolutionItems = new Set([
-            'Fire Stone', 'Water Stone', 'Thunder Stone', 'Leaf Stone', 'Moon Stone',
-            'Sun Stone', 'Shiny Stone', 'Dusk Stone', 'Dawn Stone', 'Oval Stone',
-            'Everstone',
-            'Up-Grade', 'Dubious Disc', 'Reaper Cloth', 'Magmarizer', 'Electirizer',
-            'Protector', 'Dragon Scale', 'Prism Scale'
-        ]);
-        // Any new entry into the tmhm pocket fires (TMs are always interesting). Of the HMs we
-        // only fire HM03 Surf — match prior-gen spec. Detection is via name prefix because the
-        // gen5 mapper might serve "HM01" or "HM01 Cut" or "Cut" depending on glossary configuration.
-        const hmBlocklist = new Set([
-            'HM01', 'HM02', 'HM04', 'HM05', 'HM06',
-            'Cut', 'Fly', 'Strength', 'Waterfall', 'Dive'
-        ]);
-        const isBlockedHm = (name) => {
-            if (hmBlocklist.has(name)) return true;
-            return /^HM(?!03)\d{2}\b/.test(String(name));
-        };
-
-        const isCriticalGenericItem = (name) =>
-            vitaminItems.has(name) ||
-            typeBoosterItems.has(name) ||
-            gemItems.has(name) ||
-            powerHeldItems.has(name) ||
-            evBoosterItems.has(name) ||
-            berryItems.has(name) ||
-            evolutionItems.has(name);
-
-        // Pockets keyed by gen5 mapper structure. Each pocket is iterated by Object.keys to absorb
-        // size differences without hardcoding slot counts.
-        const allPockets = ['items', 'medicine', 'balls', 'tmhm', 'berries', 'battle_items', 'key_items'];
-        const tmhmPocket = 'tmhm';
-
-        // For each item name, decide whether a new acquisition is critical. tmhm pocket items
-        // are always critical (minus the blocked HMs).
-        const isCriticalForPocket = (name, pocket) => {
-            if (name == null || name === '') return false;
-            if (pocket === tmhmPocket) return !isBlockedHm(name);
-            if (pocket === 'berries') return true;
-            return isCriticalGenericItem(name);
-        };
-
-        // Combined ownership snapshot = all pocket item names ∪ team-held items. A "new acquisition"
-        // is a name that wasn't recently observed in either source. Pocket reshuffles caused by
-        // using/selling other items don't fire because the name was already in the set.
-        const readOwnedItems = () => {
-            // Map of name -> pocket where first observed (so we can apply pocket-specific filters).
-            const map = new Map();
-            const bag = this.game?.properties?.bag;
-            if (bag) {
-                for (const pocket of allPockets) {
-                    const slots = bag[pocket];
-                    if (!slots) continue;
-                    for (const k of Object.keys(slots)) {
-                        const v = slots[k]?.item?.value;
-                        if (v != null && v !== '' && !map.has(v)) map.set(v, pocket);
-                    }
-                }
-            }
-            const team = this.game?.properties?.player?.team;
-            if (team) {
-                for (let i = 0; i < 6; i++) {
-                    const v = team[i]?.held_item?.value;
-                    if (v != null && v !== '' && !map.has(v)) map.set(v, 'held');
-                }
-            }
-            return map;
-        };
-
-        // Per-item "last seen owned" timestamps. An item is treated as a new acquisition only if
-        // it hasn't been observed within OWNERSHIP_MEMORY_MS. A held↔bag move fires two property
-        // changes that can be spaced apart; the timestamp window bridges that gap.
-        const OWNERSHIP_MEMORY_MS = 2000;
-        const lastSeenOwned = new Map();
-        {
-            const now = Date.now();
-            for (const name of readOwnedItems().keys()) lastSeenOwned.set(name, now);
-        }
-
-        // Periodic tick keeps timestamps fresh for items the player is currently sitting on with
-        // no other activity. Without this, a long-held item taken off the Pokemon would look new.
-        this._ownedItemsInterval = setInterval(() => {
-            const now = Date.now();
-            for (const name of readOwnedItems().keys()) {
-                if (lastSeenOwned.has(name)) lastSeenOwned.set(name, now);
-            }
-        }, 500);
-
-        // After a reset or load the bag can reload more than OWNERSHIP_MEMORY_MS later, and every critical
-        // item then looked new (16-25 per burst, w-KyuremBlack1). While the window is open the items are
-        // only recorded; a reset (the name blanks and comes back), a party-size change (a Pokemon from the
-        // PC brings its held item) or an item change inside the window opens it again.
-        const itemSettle = new SettleWindow(realClock, 2000);
-        this.game.properties.player.name?.change?.(() => itemSettle.kick());
-        this.game.properties.player.team_count?.change?.(() => itemSettle.kick());
-
-        let ownedCheckTimer = null;
-        const checkForNewOwnedItems = () => {
-            const now = Date.now();
-            const current = readOwnedItems();
-            if (!itemSettle.settled) {
-                itemSettle.kick();
-                for (const name of current.keys()) lastSeenOwned.set(name, now);
-                return;
-            }
-            for (const [name, pocket] of current) {
-                if (!isCriticalForPocket(name, pocket)) continue;
-                const lastSeen = lastSeenOwned.get(name);
-                const isNewlyAcquired = (lastSeen == null) || ((now - lastSeen) > OWNERSHIP_MEMORY_MS);
-                if (isNewlyAcquired) {
-                    const chapterName = "Item - " + name;
-                    console.log("Chapter Detected: " + chapterName);
-                    this.sendObsChapterMarker(chapterName);
-                }
-                lastSeenOwned.set(name, now);
-            }
-        };
-
-        const scheduleOwnedCheck = () => {
-            // Refresh timestamps for items currently observed AND within the memory window.
-            // Stale entries are not refreshed so genuine re-acquisitions after a long absence fire.
-            const now = Date.now();
-            for (const name of readOwnedItems().keys()) {
-                const lastSeen = lastSeenOwned.get(name);
-                if (lastSeen != null && (now - lastSeen) <= OWNERSHIP_MEMORY_MS) {
-                    lastSeenOwned.set(name, now);
-                }
-            }
-            if (ownedCheckTimer) clearTimeout(ownedCheckTimer);
-            ownedCheckTimer = setTimeout(() => {
-                ownedCheckTimer = null;
-                checkForNewOwnedItems();
-            }, 100);
-        };
-
-        // Wire change watchers across every pocket slot the mapper exposes, plus held items.
-        const bagRoot = this.game?.properties?.bag;
-        if (bagRoot) {
-            for (const pocket of allPockets) {
-                const slots = bagRoot[pocket];
-                if (!slots) continue;
-                for (const k of Object.keys(slots)) {
-                    const itemProp = slots[k]?.item;
-                    if (itemProp && typeof itemProp.change === 'function') {
-                        itemProp.change(() => scheduleOwnedCheck());
-                    }
-                }
-            }
-        }
-        for (let i = 0; i < 6; i++) {
-            const heldProp = this.game.properties.player.team[i]?.held_item;
-            if (heldProp && typeof heldProp.change === 'function') {
-                heldProp.change(() => scheduleOwnedCheck());
-            }
-        }
+        // CRITICAL ITEM CHAPTER MARKERS ("Item - <name>"): games/gen5/itemMarkers.ts
+        wireGen5ItemMarkers({
+            props: this.game.properties,
+            send: (marker) => this.sendObsChapterMarker(marker),
+        });
 
         // HELD ITEM CHAPTER MARKER
         // Fires "Held Item - <name>" when a critical item (the "Item" markers' set) is newly held by a
@@ -8471,7 +8266,7 @@ export default defineComponent({
             if (Date.now() < heldGraceUntil) return;
             for (const [name, count] of current) {
                 if (count <= (previous.get(name) ?? 0)) continue;
-                if (!isCriticalGenericItem(name)) continue;
+                if (!isCriticalGen5Item(name)) continue;
                 const chapterName = "Held Item - " + name;
                 console.log("Chapter Detected: " + chapterName);
                 this.sendObsChapterMarker(chapterName);

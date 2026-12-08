@@ -1,4 +1,5 @@
 import { loadStyleFiles } from "../../core/persistence/styleFiles";
+import { boxStyleGet, boxStyleSet } from "~/core/box/boxStyle";
 import { isPackaged } from "~/core/env";
 import { getUserState, setUserState, userStateKeys } from "~/core/persistence/userState";
 import { createDebouncedStyleWriter, writeStyleDefaultsFile } from "~/core/persistence/styleSettings";
@@ -123,7 +124,8 @@ export const MyStorage: Record<string, any> = new Proxy({} as Record<string, any
     set: (_, prop: string, value) => {
         // Use the style settings manager for style-related keys
         if (styleSettingsManager.isStyleSettingsKey(prop)) {
-            styleSettingsManager.set(prop, value);
+            // A loaded custom starter keeps its own look (core/box/boxStyle.ts).
+            styleSettingsManager.set(prop, boxStyleSet(3, prop, value, () => styleSettingsManager.get(prop)));
         } else {
             setUserState(prop, value === undefined ? null : value);
         }
@@ -136,7 +138,7 @@ export const MyStorage: Record<string, any> = new Proxy({} as Record<string, any
         if (prop === "entries") return () => [];
         if (prop === "keys") return () => [];
         if (prop === "has") return (key: string) => getUserState<unknown>(key, null) === null;
-        if (styleSettingsManager.isStyleSettingsKey(prop)) return styleSettingsManager.get(prop);
+        if (styleSettingsManager.isStyleSettingsKey(prop)) return boxStyleGet(3, prop, styleSettingsManager.get(prop));
         const value = getUserState<unknown>(prop, null);
         return value === undefined ? null : value;
     },

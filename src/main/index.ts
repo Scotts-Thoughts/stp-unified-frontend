@@ -13,6 +13,7 @@ import { ensureImagePool, importLegacyLocalStorage, importLegacyUserData } from 
 import { cutterArgs, runCutter } from "./cutter";
 import { registerReportIpc, startReportLog } from "./report";
 import { registerScreenshotIpc } from "./screenshot";
+import { markQueueActive, registerBoxIpc } from "./box";
 import { startUpdater } from "./updater";
 import { registerVoiceIpc, stopVoice } from "./voice";
 
@@ -34,7 +35,8 @@ app.commandLine.appendSwitch('disable-lcd-text');
  * passed around.
  */
 let mainWindow: BrowserWindowType | null = null;
-const controlServer = new ControlServer(() => mainWindow);
+// Any control-server request means the queuer is driving: a boxed custom starter stands aside (box.ts).
+const controlServer = new ControlServer(() => mainWindow, () => markQueueActive());
 /** The out-of-process clock page (port 30160); its URL reaches the renderer as `--timer-frame-url=`. */
 const timerFrame = new TimerFrameServer();
 let timerFrameUrl: string | null = null;
@@ -260,6 +262,8 @@ if (!cutter) app.whenReady().then(() => {
     registerRouterIpc();
     registerReportIpc(() => mainWindow);
     registerScreenshotIpc(() => mainWindow);
+    // The Pokémon box (src/main/box.ts): its files, its window, and the party read through the overlay.
+    registerBoxIpc(() => mainWindow);
     // Voice control (src/main/voice/): nothing loads until the overlay switches it on.
     registerVoiceIpc(() => mainWindow);
     ipcMain.handle('window:shown', () => windowShown ? undefined : new Promise<void>((resolve) => {

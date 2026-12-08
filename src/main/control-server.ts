@@ -55,7 +55,15 @@ export class ControlServer {
   private readonly pending = new Map<number, Pending>();
   private sequence = 0;
 
-  constructor(private readonly getWindow: () => BrowserWindow | null) {}
+  /**
+   * `onRequest` runs for every request that passes the checks below, before it is answered: the
+   * queuer is the one caller, so main uses it to know the queuer is driving the overlay (box.ts
+   * `markQueueActive`).
+   */
+  constructor(
+    private readonly getWindow: () => BrowserWindow | null,
+    private readonly onRequest: (route: string) => void = () => {},
+  ) {}
 
   start(): void {
     ipcMain.on("control-reply", (_event, payload: { id: number; reply: ControlReply }) => {
@@ -123,6 +131,12 @@ export class ControlServer {
     const parsed = new URL(req.url ?? "/", `http://${HOST}:${PORT}`);
     const route = parsed.pathname;
     const query = Object.fromEntries(parsed.searchParams.entries());
+
+    try {
+      this.onRequest(route);
+    } catch (err) {
+      console.warn("[control] onRequest failed", err);
+    }
 
     try {
       const reply = MAIN_ROUTES.has(route)

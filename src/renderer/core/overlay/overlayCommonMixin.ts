@@ -24,6 +24,7 @@ import { defaultFilters, hasUntouchedFilters, lookAfterTextureChange, textureLoo
 import { faultMode } from "~/core/logic/faultMode";
 import { setShuckieBookmarksEnabled } from "~/core/logic/shuckieBookmarks";
 import { openShortcutsMenu } from "~/core/shortcuts/engine";
+import { boxFinishedRun } from "~/core/box/party";
 import { useReplaySplitsStore } from "~/core/stores/useReplaySplitsStore";
 import type { ComponentOptionsMixin } from "vue";
 
@@ -109,6 +110,14 @@ export const overlayCommonMixin = {
         },
     },
     watch: {
+        /**
+         * The Pokémon box (core/box/party.ts): the run's Pokémon goes into the box when a run is
+         * finished, if the Box window's switch is on (main checks it). Not on test runs or while
+         * re-filming, the same runs that don't count as finishes.
+         */
+        run_complete(done, was) {
+            if (done === true && was === false && this.testRun == false && this.refilming_mode == false) boxFinishedRun(this.starter);
+        },
         overlay_color(newColor) {
             document.documentElement.style.setProperty('--overlay-color', newColor);
         },

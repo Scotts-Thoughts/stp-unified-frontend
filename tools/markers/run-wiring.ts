@@ -6,6 +6,7 @@
  *       [--bookmarks <bookmarks.csv>]   frame -> replay ms from the replay's bookmarks, for logs without @ms
  *       [--ms-per-frame 4.1667]         otherwise (a 4x run: 240 game frames per real second)
  *       [--module <file.ts>]            run another wiring function (its first exported function) instead
+ *       [--fn <name>]                   the exported function to run, when it is not the first
  *
  * The property tree is built from every path in the log: nodes with `.value` and `.change(fn)`, updated one
  * change at a time in log order with the callbacks called as each lands, as gameHookMapperClient does. Timers
@@ -96,7 +97,7 @@ const send = (marker: string) => out.push(`${nowFrame},${Math.round(nowMs)},${ma
 	const origLog = console.log; console.log = () => {};
 	const { pathToFileURL } = await import("node:url");
 	const mod = await import(args.module ? pathToFileURL(args.module).href : `../../src/renderer/games/${args.gen}/chapterMarkers.ts`);
-	const wire = Object.values(mod).find((v) => typeof v === "function") as Function;
+	const wire = (args.fn ? (mod as any)[args.fn] : undefined) ?? Object.values(mod).find((v) => typeof v === "function") as Function;
 	wire({ props: root, selectedGame: args.game, send, clock });
 	for (; i < events.length; i++) {
 		const [frame, ms, path, value] = events[i];

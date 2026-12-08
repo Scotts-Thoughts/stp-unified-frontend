@@ -3,6 +3,7 @@ import type { SplitComparison } from '../main/splitComparison'
 import type { ShortcutCatalog, ShortcutEdit } from '../shared/shortcuts'
 import type { ReportPayload } from '../shared/report'
 import type { UpdatePrefsChange, UpdateState } from '../shared/updates'
+import type { BoxImportResult, BoxPartyReply, BoxPokemon, BoxSettings, BoxState } from '../shared/box'
 import type { VoiceEvent } from '../shared/voiceCommands'
 
 /** One entry of a directory listing returned by the splits/data IPC helpers. */
@@ -95,6 +96,26 @@ declare global {
         openWindow: () => void,
         openPage: (url: string) => void,
         onState: (handler: (state: UpdateState) => void) => () => void,
+      },
+      box: {
+        openWindow: () => void,
+        get: () => Promise<BoxState>,
+        party: () => Promise<BoxPartyReply>,
+        add: (pokemon: BoxPokemon, fromBox?: number) => Promise<BoxImportResult>,
+        move: (from: { box: number, slot: number }, to: { box: number, slot: number }) => Promise<boolean>,
+        release: (id: string) => Promise<boolean>,
+        renameBox: (index: number, name: string) => Promise<boolean>,
+        setWallpaper: (index: number, wallpaper: number) => Promise<boolean>,
+        addBox: () => Promise<number>,
+        setSettings: (change: Partial<BoxSettings>) => Promise<BoxSettings>,
+        exportOne: (id: string) => Promise<string | null>,
+        exportAll: () => Promise<string | null>,
+        importFiles: (fromBox?: number) => Promise<BoxImportResult>,
+        reveal: () => Promise<string>,
+        finishedRun: (pokemon: BoxPokemon) => Promise<BoxImportResult & { skipped?: boolean }>,
+        setStyle: (id: string, style: Record<string, Record<string, unknown>>) => Promise<boolean>,
+        onPartyRequest: (handler: () => Promise<BoxPartyReply> | BoxPartyReply) => () => void,
+        onChanged: (handler: () => void) => () => void,
       },
       obsAuth: (password: string, salt: string, challenge: string) => Promise<string>,
       onControlRequest: (handler: ControlHandler) => () => void,

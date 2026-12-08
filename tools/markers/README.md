@@ -23,7 +23,9 @@ frame by frame, and (format 5 and later) every marker the overlay wrote while it
    matching trainer INs (a recording is only the same run if most of them match).
 3. **New markers** (`run-wiring.ts`): runs `games/<gen>/chapterMarkers.ts` over the log on the replay's clock.
    `npx tsx --tsconfig tsconfig.web.json tools/markers/run-wiring.ts --gen gen4 --game Platinum --mem p.mem.csv
-   --bookmarks old.csv > new.csv`. `--module <file.ts>` runs any other wiring function the same way.
+   --bookmarks old.csv > new.csv`. `--module <file.ts>` runs any other wiring function the same way
+   (Item markers, gens 3 and 5: `--module src/renderer/games/gen3/itemMarkers.ts --fn wireGen3ItemMarkers`, with
+   `player.bag.*`, `player.team.N.itemHeld` and `.personalityValue` in the log).
 4. **Compare** (`compare.cjs`): `node tools/markers/compare.cjs --old old.csv --new new.csv --game platinum` prints,
    per kind, the markers kept on the same frame, moved, removed and added, and Cutter's own battle pairing
    (`K:\Programs\air_cutter\extensions\run-cutter\lib\pairing.js`) on both. `--list <kind>` prints the

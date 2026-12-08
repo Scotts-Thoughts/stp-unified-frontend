@@ -189,6 +189,51 @@ const api = {
     },
   },
 
+  /**
+   * The Pokémon box (src/main/box.ts, core/box/). Main owns the files; the Box window and the
+   * overlay ask. `onChanged` fires after any change, from either window.
+   */
+  box: {
+    openWindow: () => ipcRenderer.send('box:open-window'),
+    get: () => ipcRenderer.invoke('box:get'),
+    /** Box window: the party of the game loaded in the overlay, read by the overlay. */
+    party: () => ipcRenderer.invoke('box:party'),
+    add: (pokemon, fromBox) => ipcRenderer.invoke('box:add', pokemon, fromBox),
+    move: (from, to) => ipcRenderer.invoke('box:move', from, to),
+    release: (id) => ipcRenderer.invoke('box:release', id),
+    renameBox: (index, name) => ipcRenderer.invoke('box:rename-box', index, name),
+    setWallpaper: (index, wallpaper) => ipcRenderer.invoke('box:set-wallpaper', index, wallpaper),
+    addBox: () => ipcRenderer.invoke('box:add-box'),
+    setSettings: (change) => ipcRenderer.invoke('box:set-settings', change),
+    exportOne: (id) => ipcRenderer.invoke('box:export-one', id),
+    exportAll: () => ipcRenderer.invoke('box:export-all'),
+    importFiles: (fromBox) => ipcRenderer.invoke('box:import', fromBox),
+    reveal: () => ipcRenderer.invoke('box:reveal'),
+    /** Overlay: the solo Pokémon at the end of a run (main boxes it only when the switch is on). */
+    finishedRun: (pokemon) => invoke('box:finished-run', pokemon),
+    /** Overlay: a custom starter's own look, saved into its .stpmon (core/box/boxStyle.ts). */
+    setStyle: (id, style) => invoke('box:set-style', id, style),
+    /** Overlay: answer the Box window's party requests. */
+    onPartyRequest: (handler) => {
+      const listener = async (_event, id) => {
+        let reply
+        try {
+          reply = await handler()
+        } catch (error) {
+          reply = { ok: false, error: error instanceof Error ? error.message : String(error) }
+        }
+        ipcRenderer.send('box:party-reply', { id, reply })
+      }
+      ipcRenderer.on('box:party-request', listener)
+      return () => ipcRenderer.removeListener('box:party-request', listener)
+    },
+    onChanged: (handler) => {
+      const listener = () => handler()
+      ipcRenderer.on('box:changed', listener)
+      return () => ipcRenderer.removeListener('box:changed', listener)
+    },
+  },
+
   /** OBS WebSocket 5 auth string; the sha256 pair used to live in the renderer. */
   obsAuth: (password, salt, challenge) => invoke('obs:auth', password, salt, challenge),
 

@@ -1,0 +1,506 @@
+/*
+ * The Pokémon Box window (BoxWindow.vue). Two looks on purpose:
+ * - everything around the box (toolbar, details panel, buttons, the party picker) is the overlay's own
+ *   settings-panel look: the tokens, dark glass cards and controls of core/styles/settings.css;
+ * - the box itself (`.gba-*`) is Emerald's PC box, drawn from the game's own graphics
+ *   (images/gen3/box/, made from pokeemerald graphics/pokemon_storage/) at the game's positions,
+ *   scaled by a whole number (--s) with sharp pixels.
+ * Its own page, so nothing here reaches the overlay.
+ */
+
+.stp-settings-look {
+    --stp-accent: #4fd660;
+    --stp-accent-strong: #36c24a;
+    --stp-accent-text: #04140a;
+    --stp-danger: #ff6b6b;
+    --stp-text: #e8edf2;
+    --stp-muted: #98a4b0;
+    --stp-panel: rgba(12, 16, 22, 0.96);
+    --stp-card: rgba(255, 255, 255, 0.045);
+    --stp-card-border: rgba(255, 255, 255, 0.09);
+    --stp-field: rgba(255, 255, 255, 0.075);
+    --stp-field-hover: rgba(255, 255, 255, 0.12);
+    --stp-field-border: rgba(255, 255, 255, 0.13);
+    --stp-list: #161c24;
+    --stp-radius: 10px;
+    --stp-radius-small: 7px;
+    --stp-font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+}
+
+html, body {
+    margin: 0;
+    height: 100%;
+    background: #0c1016;
+}
+
+#box { height: 100%; }
+
+.pc {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    box-sizing: border-box;
+    background: var(--stp-panel);
+    color: var(--stp-text);
+    font: 400 12px/1.25 var(--stp-font);
+    user-select: none;
+}
+.pc *, .pc *::before, .pc *::after { box-sizing: border-box; }
+
+/* ---- the overlay's controls (same rules as core/styles/settings.css) ---- */
+
+.pc .stp-btn {
+    display: inline-block;
+    min-height: 22px;
+    margin: 0;
+    padding: 2px 10px;
+    background: var(--stp-field);
+    color: var(--stp-text);
+    border: 1px solid var(--stp-field-border);
+    border-radius: var(--stp-radius-small);
+    font: 500 12px var(--stp-font);
+    text-align: center;
+    cursor: pointer;
+    transition: background-color 120ms, transform 80ms;
+}
+.pc .stp-btn:hover:not(:disabled) { background: var(--stp-field-hover); }
+.pc .stp-btn:active:not(:disabled) { transform: translateY(1px); }
+.pc .stp-btn:disabled { opacity: 0.45; cursor: default; }
+.pc .stp-btn-accent { background: var(--stp-accent); color: var(--stp-accent-text); border-color: transparent; font-weight: 700; }
+.pc .stp-btn-accent:hover:not(:disabled) { background: var(--stp-accent-strong); }
+.pc .stp-btn-danger { color: var(--stp-danger); }
+.pc .stp-btn-small { padding: 1px 8px; }
+
+.pc .stp-select {
+    height: 22px;
+    margin: 0;
+    padding: 0 22px 0 7px;
+    background: var(--stp-field);
+    color: var(--stp-text);
+    border: 1px solid var(--stp-field-border);
+    border-radius: var(--stp-radius-small);
+    font: 12px var(--stp-font);
+    outline: none;
+    appearance: none;
+    background-image: linear-gradient(45deg, transparent 50%, var(--stp-muted) 50%),
+        linear-gradient(135deg, var(--stp-muted) 50%, transparent 50%);
+    background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+    cursor: pointer;
+}
+.pc .stp-select:hover { background-color: var(--stp-field-hover); }
+.pc .stp-select:focus { border-color: var(--stp-accent); }
+.pc .stp-select option { background: var(--stp-list); color: var(--stp-text); }
+
+.pc .stp-switch {
+    appearance: none;
+    flex: 0 0 auto;
+    position: relative;
+    width: 26px;
+    height: 14px;
+    margin: 0;
+    border-radius: 7px;
+    background: var(--stp-field-border);
+    cursor: pointer;
+    transition: background-color 140ms;
+}
+.pc .stp-switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    transition: transform 140ms;
+}
+.pc .stp-switch:checked { background: var(--stp-accent); }
+.pc .stp-switch:checked::after { transform: translateX(12px); }
+
+.pc-muted { color: var(--stp-muted); }
+.pc-error { color: var(--stp-danger); }
+
+/* ---- toolbar ---- */
+
+.pc-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    margin: 8px 10px 0;
+    padding: 6px 10px;
+    background: var(--stp-card);
+    border: 1px solid var(--stp-card-border);
+    border-radius: var(--stp-radius);
+}
+.pc-toolbar h1 {
+    margin: 0 8px 0 0;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--stp-muted);
+}
+.pc-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+    cursor: pointer;
+}
+
+.pc-note {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 6px 10px 0;
+    padding: 5px 10px;
+    border-radius: var(--stp-radius-small);
+    border: 1px solid var(--stp-card-border);
+    background: var(--stp-card);
+    user-select: text;
+}
+.pc-note span { flex: 1; }
+.pc-note-ok { border-color: color-mix(in srgb, var(--stp-accent) 55%, transparent); }
+.pc-note-error { border-color: color-mix(in srgb, var(--stp-danger) 60%, transparent); color: #ffd0d0; }
+.pc-note-close {
+    border: none;
+    background: none;
+    color: var(--stp-muted);
+    font-size: 16px;
+    cursor: pointer;
+}
+
+/* ---- layout ---- */
+
+.pc-main {
+    flex: 1;
+    display: flex;
+    gap: 8px;
+    padding: 8px 10px 10px;
+    min-height: 0;
+}
+.pc-loading { align-items: center; justify-content: center; color: var(--stp-muted); }
+
+/* ---- the selected Pokémon (a settings card) ---- */
+
+.pc-side {
+    width: 290px;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    padding: 8px 10px;
+    background: var(--stp-card);
+    border: 1px solid var(--stp-card-border);
+    border-radius: var(--stp-radius);
+    min-height: 0;
+}
+.pc-portrait {
+    position: relative;
+    height: 130px;
+    flex: none;
+    border-radius: var(--stp-radius-small);
+    background: radial-gradient(ellipse at 50% 60%, rgba(255, 255, 255, 0.08), transparent 70%), var(--stp-field);
+    border: 1px solid var(--stp-field-border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.pc-portrait .box-art { max-width: 116px; max-height: 116px; }
+.pc-shiny {
+    position: absolute;
+    top: 4px;
+    right: 8px;
+    color: #f8d030;
+    font-size: 18px;
+}
+.pc-name {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin-top: 8px;
+    font-size: 16px;
+    font-weight: 700;
+}
+.pc-nick { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-gender { font-size: 15px; }
+.pc-gender-male { color: #6cb4ff; }
+.pc-gender-female { color: #ff8ca0; }
+.pc-sub {
+    display: flex;
+    justify-content: space-between;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--stp-card-border);
+    color: var(--stp-muted);
+}
+.pc-details {
+    flex: 1;
+    overflow-y: auto;
+    padding-right: 4px;
+    user-select: text;
+    scrollbar-width: thin;
+    scrollbar-color: var(--stp-field-border) transparent;
+}
+.pc-facts {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 3px 10px;
+    margin: 8px 0;
+}
+.pc-facts dt { color: var(--stp-muted); }
+.pc-facts dd { margin: 0; }
+.pc-stats {
+    width: 100%;
+    border-collapse: collapse;
+}
+.pc-stats th, .pc-stats td { padding: 2px 4px; text-align: right; font-weight: 400; }
+.pc-stats th:first-child { text-align: left; }
+.pc-stats tbody th { color: var(--stp-text); }
+.pc-stats thead th {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--stp-muted);
+    border-bottom: 1px solid var(--stp-card-border);
+}
+.pc-moves {
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+}
+.pc-moves li {
+    display: flex;
+    justify-content: space-between;
+    min-height: 22px;
+    align-items: center;
+    padding: 0 8px;
+    margin-bottom: 3px;
+    border-radius: var(--stp-radius-small);
+    background: var(--stp-field);
+    border: 1px solid var(--stp-field-border);
+}
+.pc-pp { color: var(--stp-muted); }
+.pc-run {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
+    padding: 8px;
+    border-radius: var(--stp-radius-small, 7px);
+    background: var(--stp-field, rgba(255, 255, 255, 0.075));
+}
+.pc-run-on { margin: 0; color: var(--stp-accent); line-height: 1.4; }
+.pc-run-ot { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.pc-side-buttons { display: flex; gap: 6px; margin-top: 8px; }
+.pc-side-buttons .stp-btn { flex: 1; }
+.pc-empty-side { margin: auto 6px; color: var(--stp-muted); text-align: center; line-height: 1.5; }
+.pc-empty-side b { color: var(--stp-text); }
+
+/* ---- the box column ---- */
+
+.pc-boxes {
+    --s: 4;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+    min-height: 0;
+    padding: 8px;
+    background: var(--stp-card);
+    border: 1px solid var(--stp-card-border);
+    border-radius: var(--stp-radius);
+}
+.pc-box-foot {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: calc(160px * var(--s, 4));
+    max-width: 100%;
+    margin-top: 10px;
+}
+.pc-count { margin-left: auto; }
+
+/* ---- Emerald's box ---- */
+
+.gba-box {
+    position: relative;
+    flex: none;
+    width: calc(160px * var(--s));
+    height: calc(144px * var(--s));
+    background-size: 100% 100%;
+    image-rendering: pixelated;
+}
+.gba-title {
+    position: absolute;
+    left: calc(18px * var(--s));
+    width: calc(124px * var(--s));
+    top: calc(1px * var(--s));
+    height: calc(22px * var(--s));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+/* White with a dark shadow one game pixel down-right (pokeemerald sBoxTitleColors). */
+.gba-title-text,
+.gba-rename {
+    color: #ffffff;
+    font: 700 calc(9px * var(--s)) / 1 var(--stp-font);
+    letter-spacing: 0.04em;
+    text-shadow: calc(1px * var(--s)) calc(1px * var(--s)) 0 #393939;
+    white-space: nowrap;
+    cursor: text;
+}
+.gba-rename {
+    width: 100%;
+    border: none;
+    background: rgba(0, 0, 0, 0.25);
+    text-align: center;
+    outline: none;
+}
+.gba-arrow {
+    position: absolute;
+    top: calc(4px * var(--s));
+    width: calc(8px * var(--s));
+    height: calc(16px * var(--s));
+    padding: 0;
+    border: none;
+    background: center / 100% 100% no-repeat;
+    image-rendering: pixelated;
+    cursor: pointer;
+}
+.gba-arrow-left { left: calc(8px * var(--s)); animation: gba-nudge-left 0.5s steps(2) infinite alternate; }
+.gba-arrow-right { left: calc(144px * var(--s)); animation: gba-nudge-right 0.5s steps(2) infinite alternate; }
+@keyframes gba-nudge-left { to { transform: translateX(calc(-1px * var(--s))); } }
+@keyframes gba-nudge-right { to { transform: translateX(calc(1px * var(--s))); } }
+
+.gba-slot {
+    position: absolute;
+    width: calc(24px * var(--s));
+    height: calc(22px * var(--s));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.gba-slot-drop { background: rgba(255, 255, 255, 0.25); }
+.gba-mon {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: grab;
+}
+/* Box icons are the HOME sprites with Solodex's black outline (pokemon-icon-stroke). */
+.box-icon {
+    object-fit: contain;
+    filter:
+        drop-shadow(1px 0 0 #000)
+        drop-shadow(-1px 0 0 #000)
+        drop-shadow(0 1px 0 #000)
+        drop-shadow(0 -1px 0 #000);
+}
+.gba-mon .box-icon {
+    width: calc(24px * var(--s));
+    height: calc(24px * var(--s));
+    max-width: none;
+    margin-top: calc(-2px * var(--s));
+}
+.pc-party-slot .box-icon { grid-row: 1 / 3; width: 56px; height: 56px; }
+.gba-mon .box-art {
+    max-width: 92%;
+    max-height: 92%;
+    filter: drop-shadow(calc(0.5px * var(--s)) calc(0.5px * var(--s)) 0 rgba(0, 0, 0, 0.35));
+}
+.gba-shiny {
+    position: absolute;
+    top: 0;
+    right: calc(1px * var(--s));
+    color: #f8d030;
+    font-size: calc(6px * var(--s));
+    text-shadow: 0 0 2px #5a4000;
+}
+.gba-cursor {
+    position: absolute;
+    width: calc(32px * var(--s));
+    height: calc(32px * var(--s));
+    background: center / 100% 100% no-repeat;
+    image-rendering: pixelated;
+    pointer-events: none;
+    animation: gba-bob 0.5s steps(2) infinite alternate;
+}
+.gba-cursor-grab { animation: none; }
+@keyframes gba-bob { to { transform: translateY(calc(-2px * var(--s))); } }
+
+.box-art { object-fit: contain; }
+.box-art-missing { color: rgba(255, 255, 255, 0.7); font-size: 24px; font-weight: 700; }
+
+/* ---- import from party (a settings card over the window) ---- */
+
+.pc-modal {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.55);
+}
+.pc-modal-card {
+    width: 600px;
+    max-width: calc(100% - 40px);
+    padding: 12px 14px;
+    background: #141a22;
+    border: 1px solid var(--stp-card-border);
+    border-radius: 14px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.pc-modal-card h2 {
+    margin: 0 0 6px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--stp-muted);
+}
+.pc-party {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    margin: 10px 0;
+}
+.pc-party-slot {
+    position: relative;
+    display: grid;
+    grid-template-columns: 56px 1fr;
+    grid-template-rows: auto auto;
+    align-items: center;
+    column-gap: 10px;
+    min-height: 64px;
+    padding: 4px 10px;
+    background: var(--stp-field);
+    border: 1px solid var(--stp-field-border);
+    border-radius: var(--stp-radius-small);
+    color: var(--stp-text);
+    font: 12px var(--stp-font);
+    text-align: left;
+    cursor: pointer;
+}
+.pc-party-slot:hover:not(:disabled) { background: var(--stp-field-hover); border-color: var(--stp-accent); }
+.pc-party-slot:disabled { cursor: default; opacity: 0.6; }
+.pc-party-slot .box-art { grid-row: 1 / 3; width: 56px; height: 56px; }
+.pc-party-name { font-size: 14px; font-weight: 700; }
+.pc-party-msg { grid-column: 1 / 3; grid-row: 1 / 3; }
+.pc-party-num {
+    position: absolute;
+    top: 3px;
+    right: 8px;
+    color: var(--stp-muted);
+    font-size: 10px;
+}
+.pc-shiny-inline { color: #f8d030; }
+.pc-modal-buttons { display: flex; justify-content: flex-end; gap: 6px; }

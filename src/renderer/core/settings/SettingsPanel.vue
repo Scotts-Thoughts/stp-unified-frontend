@@ -2,6 +2,8 @@
     <div class="stp-settings">
         <div v-for="(column, ci) in panel.columns" :key="ci" class="stp-settings-col" :class="column.class">
             <template v-for="group in column.groups" :key="group.title">
+                <!-- A boxed Pokémon loaded as the starter (core/box/startRun.ts) shows above the Solo Pokemon group. -->
+                <box-run-banner v-if="group.title === 'Solo Pokemon'"></box-run-banner>
                 <section v-if="shown(group)" class="stp-group" :class="{ 'stp-group-compact': group.compact, 'stp-group-collapsed': isCollapsed(group) }">
                     <div v-if="(group.heading ?? group.title) !== ''" class="stp-group-head">
                         <h3 class="stp-group-title">
@@ -48,6 +50,7 @@
         </div>
         <div class="stp-top-buttons">
             <updates-button></updates-button>
+            <box-button></box-button>
             <screenshot-button></screenshot-button>
             <voice-button></voice-button>
             <report-button></report-button>
@@ -63,6 +66,8 @@ import ReportButton from "../report/ReportButton.vue";
 import UpdatesButton from "../updates/UpdatesButton.vue";
 import VoiceButton from "../voice/VoiceButton.vue";
 import ScreenshotButton from "../screenshot/ScreenshotButton.vue";
+import BoxButton from "../box/BoxButton.vue";
+import BoxRunBanner from "../box/BoxRunBanner.vue";
 import type { SettingControl, SettingsGroup, SettingsPanelSpec, Tier } from "./types";
 import "../styles/settings.css";
 
@@ -80,7 +85,7 @@ const COLLAPSED_KEY = "settings_collapsed_groups";
  */
 export default defineComponent({
     name: "SettingsPanel",
-    components: { SettingsControl, ReportButton, UpdatesButton, VoiceButton, ScreenshotButton },
+    components: { SettingsControl, ReportButton, UpdatesButton, VoiceButton, ScreenshotButton, BoxButton, BoxRunBanner },
     provide() {
         return { settingsPanel: this.panel };
     },

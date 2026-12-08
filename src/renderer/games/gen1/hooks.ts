@@ -5,8 +5,10 @@ import { addSplitBookmark, sendChapterMarker } from "~/core/logic/shuckieBookmar
 import { gen1ChapterMarkers } from "~/games/gen1/markers";
 import { installGen1MarkerHooks } from "~/games/gen1/markerHooks";
 import { applyManualStarterDvs, OAKS_LAB } from "~/games/gen1/starterDvs";
+import { boxRunExtras } from "~/core/box/startRun";
 import { RightPanelMode } from "~/stores/types/RightPanelMode.js";
 import { onBattleEnded, setProfileSkip } from "~/core/profile/tracker";
+import { boxFinishedRun } from "~/core/box/party";
 
 /**
  * gen1's run hooks: everything the overlay subscribes to on the mapper once it is
@@ -199,6 +201,8 @@ export function installGen1RunHooks(vm: any): void {
                 vm.split_data.push(vm.simple_data)
                 console.log(`Autosplitter - Run Ended: Real-Time: ${formattedTime[0]}${formattedTime[1]} Resets: ${vm.metrics.resets} Blackouts: ${vm.metrics.blackouts} Level: ${vm.game.properties.player.team[0].level.value} Gametime: ${vm.gametimeSplit})`)
                 vm.metrics.update("run_finished", true); //stop incrementing resets
+                // The Pokémon box (core/box/party.ts): box the run's Pokémon if the Box window's switch is on.
+                if (advanced.test_run == false && advanced.refilming_mode == false) boxFinishedRun(vm.meta.starter);
             }
         }
     });
@@ -239,6 +243,8 @@ export function installGen1RunHooks(vm: any): void {
         if (newProp.value != 5 || (oldProp?.value ?? 0) != 0) return;
         if (vm.game.properties.overworld.map.value != OAKS_LAB) return;
         await applyManualStarterDvs(vm.game, vm.runConfig.config.dvs, vm.meta.starter);
+        // A boxed Pokemon's run (core/box/startRun.ts): its nickname, and its trainer ID if kept.
+        await boxRunExtras(1, vm);
     });
 
     // The chapter markers beyond IN / OUT / RESET / BLACKOUT (2026-10-29). Last, so every

@@ -11,9 +11,11 @@
   "imageXOffset": "13",
   "pkmnNature": "Quiet",
   "pkmn_ability": "Poison Point",
-  "attempt_number": 2,
-  "finished_run_count": 2,
+  "attempt_number": 4,
+  "finished_run_count": 4,
   "backgroundTexture": "Poison",
-  "hidden_power_type": "Water",
-  "hidden_power_index": "3"
+  "hidden_power_type": "Dark",
+  "hidden_power_index": "3",
+  "ui_saturation": 1.3,
+  "backgroundXFlip": true
 }

@@ -19,6 +19,8 @@ import { useReplaySplitsStore } from "~/core/stores/useReplaySplitsStore";
 import { initEnv } from "~/core/env";
 import { installScaleToFit, removeScaleToFit } from "~/core/window/scaleToFit";
 import { setReportContext } from "~/core/report/context";
+import { setBoxContext } from "~/core/box/party";
+import { boxRunOverlayReady, setBoxRunHost } from "~/core/box/startRun";
 import { startVoiceIfEnabled } from "~/core/voice/voice";
 import { getUserState } from "~/core/persistence/userState";
 import { startProfileTracking, stopProfileTracking } from "~/core/profile/tracker";
@@ -190,6 +192,28 @@ const main = defineComponent({
 
         // What the Report button writes into report.txt, and the settings it flushes so
         // the zip's copy of them is current (core/report/).
+        // The Pokémon box (core/box/): the Box window's "Import from party" and the end-of-run
+        // boxing read the loaded game's party through its module's reader, from raw mapper paths.
+        setBoxContext({
+            session: () => {
+                const session = this.session;
+                const mapper = this.mapper;
+                if (!this.ready || !session || !mapper) return null;
+                return {
+                    generation: session.module.generation,
+                    game: session.game,
+                    reader: session.module.boxParty ?? null,
+                    read: (path: string) => mapper.get(path) as any,
+                };
+            },
+        });
+        setBoxRunHost({
+            session: () => (this.ready && this.session ? { generation: this.session.module.generation, game: this.session.game } : null),
+            overlay: () => (this.ready ? (this.$refs.overlay as any) ?? null : null),
+            boxStart: () => (this.ready ? this.session?.module.boxStart ?? null : null),
+            prop: (path: string) => (this.ready ? (this.mapper?.get(path) as any) ?? null : null),
+            setBits: async (list) => (this.ready ? (this.mapper as any)?.setBits?.(list) : undefined),
+        });
         setReportContext({
             describe: () => ({
                 overlay_ready: this.ready,
@@ -284,6 +308,8 @@ const main = defineComponent({
                     : detection.manifest.editionKey ? getUserState<string | null>(detection.manifest.editionKey, null, detection.manifest.id) : null;
                 startProfileTracking(bucketForEdition(detection.manifest, editionName, detection.game));
                 this.ready = true;
+                // A boxed Pokémon picked with "Start a run with this" fills this game's starter settings.
+                boxRunOverlayReady();
                 // What the Cutter editor's export waits for before it takes a
                 // picture (src/main/cutter.ts): an overlay, not a loading screen.
                 (window as any).__cutterOverlayReady = true;

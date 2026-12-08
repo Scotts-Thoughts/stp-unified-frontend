@@ -54,6 +54,8 @@ export interface ThreeDsEnemySlot extends EnemySlotView {
 
 export interface ThreeDsEnemyTeam extends EnemyTeamView<ThreeDsEnemySlot> {
     overlayColor: unknown;
+    /** The "UI saturation" setting, for the coloured row art (as the panel frame and the player side use it). */
+    uiSaturation: unknown;
     /** The game's frame pictures (games.ts `frames`). */
     frames: string;
 }
@@ -102,6 +104,7 @@ export function enemyTeamView(vm: any, team: readonly Battler[], header: string)
         trainer: header,
         crop: `height: ${HEIGHTS[Math.max(1, Math.min(6, team.length))]}; filter: saturate(${vm.ui_saturation}) drop-shadow(0px 0px 1px #000000)`,
         overlayColor: vm.overlay_color,
+        uiSaturation: vm.ui_saturation,
         frames: vm.game_info.frames,
         slots: team.slice(0, 6).map((mon, row) => ({ ...slotView(vm, data, mon, playerSpeed), row })),
     };
@@ -195,7 +198,7 @@ export function enemyTeamLayout(view: ThreeDsEnemyTeam): EnemyChild[] {
             children: [!slot.present ? null : {
                 children: [
                     { tag: "img", class: ["canvas eFaintTransition", slot.speed.svgClass], style: [slot.styles.comparison, { left: "-1px" }], src: `${view.frames}/ui/speed_comp/${rowOf(slot)}.svg` },
-                    { class: "colored-image", style: `--overlay-color: ${view.overlayColor}; --url: url(${view.frames}/ui/enemy_ui/${rowOf(slot)}.svg)` },
+                    { class: "colored-image", style: `filter: saturate(${view.uiSaturation}); --overlay-color: ${view.overlayColor}; --url: url(${view.frames}/ui/enemy_ui/${rowOf(slot)}.svg)` },
                     { tag: "img", src: `${view.frames}/enemy-area/stats/current_/${rowOf(slot)}.svg`, style: slot.styles.mon, class: "enemyPng eFaintTransition" },
                 ],
             }],

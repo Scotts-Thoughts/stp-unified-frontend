@@ -1,6 +1,6 @@
 {
   "pkmn_ability": "Adaptability",
-  "evolution": true,
+  "evolution": false,
   "selected_evolution_species": "Eevee",
   "imageScale": 0.51,
   "imageXOffset": -27,

@@ -2,6 +2,7 @@
     <div class="game-select">
         <div class="stp-top-buttons">
             <updates-button></updates-button>
+            <box-button></box-button>
             <voice-button></voice-button>
             <report-button></report-button>
         </div>
@@ -92,6 +93,7 @@ import { MANIFESTS } from "~/games/registry";
 import ReportButton from "~/core/report/ReportButton.vue";
 import UpdatesButton from "~/core/updates/UpdatesButton.vue";
 import VoiceButton from "~/core/voice/VoiceButton.vue";
+import BoxButton from "~/core/box/BoxButton.vue";
 import ProfileBar from "~/core/profile/ProfileBar.vue";
 import MoveStatsScreen from "~/core/profile/MoveStatsScreen.vue";
 import { bucketForEdition } from "~/core/profile/buckets";
@@ -100,7 +102,7 @@ import { useOverlaySettingsStore } from "~/stores/useOverlaySettingsStore";
 const SELECTED_GENERATION_KEY = "selected_generation";
 
 export default defineComponent({
-    components: { ReportButton, UpdatesButton, VoiceButton, ProfileBar, MoveStatsScreen },
+    components: { ReportButton, UpdatesButton, VoiceButton, BoxButton, ProfileBar, MoveStatsScreen },
     props: {
         /** The `/mapper` path of a mapper no module claims (main.ts), shown as a warning. */
         unsupportedMapper: { type: String as () => string | null, default: null },

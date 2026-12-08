@@ -1,4 +1,6 @@
 import type { GameModule } from "~/core/game/GameModule";
+import { gen1BoxParty } from "./boxParty";
+import { gen1BoxStart } from "./boxStart";
 import { moduleBase } from "~/core/game/ModuleManifest";
 import { gen1Manifest } from "./manifest";
 import { autosplitter, split_trainers } from "./data/splits";
@@ -96,4 +98,7 @@ export const gen1: GameModule = {
     deactivate: () => useEmulatorStatsStore().stopPolling(),
     persistence: { legacyAppName: "stp-generation1-overlay" },
     logCopyVariant: "gen1",
+    // The Pokémon box's party reader (core/box/).
+    boxParty: gen1BoxParty,
+    boxStart: gen1BoxStart,
 };

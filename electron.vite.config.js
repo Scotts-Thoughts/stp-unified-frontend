@@ -66,14 +66,15 @@ export default defineConfig({
     assetsInclude: ['**/*.svg', '**/*.png'],
     build: {
       copyPublicDir: false,
-      // Three pages: the overlay, the Keyboard Shortcuts window (src/main/hotkeys.ts) and the
-      // Updates window (src/main/updater/), which main opens as their own BrowserWindows so
+      // Four pages: the overlay, the Keyboard Shortcuts window (src/main/hotkeys.ts), the
+      // Updates window (src/main/updater/) and the Pokémon Box window (src/main/box.ts), which main opens as their own BrowserWindows so
       // they never show up in the OBS capture.
       rollupOptions: {
         input: {
           index: resolve('src/renderer/index.html'),
           shortcuts: resolve('src/renderer/shortcuts.html'),
           updates: resolve('src/renderer/updates.html'),
+          box: resolve('src/renderer/box.html'),
         },
       },
     },

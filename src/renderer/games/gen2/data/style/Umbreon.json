@@ -1,8 +1,8 @@
 {
-  "finished_run_count": 2,
-  "attempt_number": 0,
+  "finished_run_count": 3,
+  "attempt_number": 3,
   "backgroundHue": "55",
-  "backgroundContrast": "152",
+  "backgroundContrast": 130,
   "backgroundBrightness": "51",
   "backgroundYOffset": "56",
   "backgroundScale": "128",
@@ -13,5 +13,8 @@
   "imageScale": "0.65",
   "imageYOffset": "0",
   "imageXOffset": "-10",
-  "backgroundFlip": true
+  "backgroundFlip": true,
+  "backgroundBlur": 0,
+  "backgroundXOffset": 0,
+  "kanto_badges": true
 }

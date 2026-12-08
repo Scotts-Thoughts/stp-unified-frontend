@@ -7,6 +7,7 @@
 import { enemyDamageOf, enemyMoveCell } from "~/core/overlay/enemyMoveCell";
 import type { EnemyMoveView } from "~/core/overlay/enemyTeamView";
 import { enemyMoveDamage } from "./damage";
+import { gen4MonHiddenPowerType, moveIconType } from "~/core/logic/hiddenPowerType";
 import { toDisplayString, type StyleValue } from "vue";
 import { SQUEEZED_TYPE_ICON, type EnemyChild, type EnemyNode } from "~/core/overlay/EnemyTeamPanel";
 import { ENEMY_STAT_LABELS as L, enemyLevelText, FAINTED_TEXT, rowOf, type EnemySlotView, type EnemyTeamView } from "~/core/overlay/enemyTeamView";
@@ -82,6 +83,8 @@ export interface Gen5EnemyTeam extends EnemyTeamView<Gen5EnemySlot> {
     /** The second trainer's Pokémon, drawn in the rows after the first's. `slot` is the party slot + 6. */
     second: Gen5EnemySlot[];
     overlayColor: unknown;
+    /** The "UI saturation" setting, for the coloured row art (as the panel frame and the player side use it). */
+    uiSaturation: unknown;
     /** The stats art's colour folder (`ui_type_color_modifier`). */
     statsArt: unknown;
     /** `getTrainerGraphic()`'s art, when it has one. */
@@ -133,7 +136,8 @@ function partySlot(vm: any, team: any, slot: number, row: number, ram: any): Gen
         stats: STATS.map(([, , , stat], i) => ({ value: toDisplayString(i === 0 || !ram ? team?.stats?.[stat] : vm.getEnemyStat(stat, team?.stats?.[stat], slot)) })),
         moves: [0, 1, 2, 3].map((i) => {
             const move = team?.moves?.[i]?.move?.value;
-            return { known: move != null, icon: `images/gen5/type-icons-circular/${vm.black_moves[move]?.type?.toLowerCase()}.webp`, name: move };
+            // Hidden Power's type from the Pokémon's IVs in memory (core/logic/hiddenPowerType.ts).
+            return { known: move != null, icon: `images/gen5/type-icons-circular/${moveIconType(move, vm.black_moves[move]?.type, gen4MonHiddenPowerType(team))}.webp`, name: move };
         }),
         mods: ram && state == "Battle" ? vm.modifier_values.map((name: string) => ({
             name,
@@ -185,7 +189,7 @@ export function enemyTeamView(vm: any): Gen5EnemyTeam {
             })),
             moves: [0, 1, 2, 3].map((i) => {
                 const move = team.moves[i].move.value;
-                return { known: move != null, icon: `images/gen5/type-icons-circular/${vm.black_moves[move]?.type?.toLowerCase()}.webp`, name: move, damage: enemyDamageOf(damage, i) };
+                return { known: move != null, icon: `images/gen5/type-icons-circular/${moveIconType(move, vm.black_moves[move]?.type, gen4MonHiddenPowerType(team))}.webp`, name: move, damage: enemyDamageOf(damage, i) };
             }),
             mods: props.meta.state.value == "Battle" ? vm.modifier_values.map((name: string) => ({
                 name,
@@ -210,6 +214,7 @@ export function enemyTeamView(vm: any): Gen5EnemyTeam {
         trainer: double ? twoTrainerHeader(opponent.trainer.value, props.battle.opponent_2.trainer.value) : toDisplayString(opponent.trainer.value) + "'s Team",
         crop: vm.battlePokemonCrop,
         overlayColor: vm.overlay_color,
+        uiSaturation: vm.ui_saturation,
         statsArt: vm.ui_type_color_modifier,
         slots: orderSlots(slots, sendOutOrder(vm, party, true)),
         second,
@@ -274,7 +279,7 @@ export function trainerPreviewView(vm: any, trainer: PreviewTrainer): Gen5EnemyT
             stats: STATS.map(([, , , stat]) => ({ value: stats[stat === "hp_max" ? "hp" : stat] })),
             moves: [0, 1, 2, 3].map((i) => ({
                 known: mon.moves[i] != null,
-                icon: `images/gen5/type-icons-circular/${vm.black_moves[mon.moves[i]]?.type?.toLowerCase()}.webp`,
+                icon: `images/gen5/type-icons-circular/${moveIconType(mon.moves[i], vm.black_moves[mon.moves[i]]?.type, mon.hiddenPowerType)}.webp`,
                 name: mon.moves[i],
                 damage: enemyDamageOf(damage, i),
             })),
@@ -288,6 +293,7 @@ export function trainerPreviewView(vm: any, trainer: PreviewTrainer): Gen5EnemyT
         trainer: trainer.header ?? trainer.name + "'s Team",
         crop: `height: ${HEIGHTS[trainer.party.length]}; filter: saturate(${vm.ui_saturation}) drop-shadow(0px 0px 1px #000000)`,
         overlayColor: vm.overlay_color,
+        uiSaturation: vm.ui_saturation,
         statsArt: vm.ui_type_color_modifier,
         // The wild panel (a header, no trainer) keeps its order.
         slots: orderSlots(slots, trainer.header ? null : sendOutOrder(vm, party, false)),
@@ -318,6 +324,7 @@ export function wildPreview(vm: any): PreviewTrainer | null {
             ability: mon.ability?.value,
             artSuffix: vm.enemy_form(x, species),
             moves: [0, 1, 2, 3].map((i) => mon.moves?.[i]?.move?.value).filter(Boolean),
+            hiddenPowerType: gen4MonHiddenPowerType(mon),
             stats: {
                 hp: mon.stats?.hp_max?.value, attack: mon.stats?.attack?.value, defense: mon.stats?.defense?.value,
                 special_attack: mon.stats?.special_attack?.value, special_defense: mon.stats?.special_defense?.value, speed: mon.stats?.speed?.value,
@@ -421,7 +428,7 @@ export function enemyTeamLayout(view: Gen5EnemyTeam): EnemyChild[] {
             children: [!slot.present ? null : {
                 children: [
                     { tag: "img", class: ["canvas eFaintTransition", slot.speed.svgClass], style: [slot.styles.comparison, { left: "-1px" }], src: `images/gen5/ui/speed_comp/${rowOf(slot)}.svg` },
-                    { class: "colored-image", style: `--overlay-color: ${view.overlayColor}; --url: url(images/gen5/ui/enemy_ui/${rowOf(slot)}.svg)` },
+                    { class: "colored-image", style: `filter: saturate(${view.uiSaturation}); --overlay-color: ${view.overlayColor}; --url: url(images/gen5/ui/enemy_ui/${rowOf(slot)}.svg)` },
                     { tag: "img", src: `images/gen5/enemy-area/stats/${view.statsArt}/${rowOf(slot)}.svg`, style: slot.styles.mon, class: "enemyPng eFaintTransition" },
                 ],
             }],

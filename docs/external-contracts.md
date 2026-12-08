@@ -65,6 +65,12 @@ past `/set-starter`; against the unified app gen1 answers every call, and its `/
 other generation's. A route's error reply is `{ ok: false, error }` with the HTTP status on the response
 (400, 404, 500), never in the body -- `tools/parity/diff.ts` oracle 6 compares the bodies.
 
+**A boxed custom starter stands aside for the queuer (2026-12-07).** The first request the control server
+answers marks the queuer as driving the overlay until the app quits (`src/main/box.ts` `markQueueActive`,
+`BoxState.queue_active`); from then on the Box window's "Start a run with this" Pokémon is not applied, so it can't
+replace the queue item's starter, nature or ability. The queuer also calls `/set-starter` before it reads Auto
+Hidden Power / Nature / Ability from the replay, because the overlay's own starter write is what it reads.
+
 ### Routes the queuer calls (in call order for one item)
 
 | Route | Query | Gen guard in queuer | Effect |

@@ -1,5 +1,6 @@
 import { createCommentVNode, defineComponent, h, toDisplayString, Transition, vShow, withDirectives, type PropType, type StyleValue, type VNode } from "vue";
 import "../styles/enemyPanel.css";
+import { spriteArtBox, type ArtBox } from "./spriteArtBox";
 import { cropHeight, rowCount, WEBCAM_PANEL_BOTTOM, webcamArtStyleOrHidden, webcamPanelScale, webcamRowLayout, type EnemyRowArt, type FittedRows, type PanelLines } from "../logic/webcamMode";
 
 /**
@@ -128,16 +129,23 @@ function styleTransform(style: unknown): string | undefined {
 }
 
 /**
- * A sprite's transform in the squeeze: its own size times `rows` across (the row already takes it to `rows` down), with
- * the sideways offset its sprite settings give it kept whole, so it sits as far from the centre of its area as it does
- * in the regular layout. (A `scale` property would shrink that offset too and pull every sprite towards its box's
- * centre, right of where it was placed.) Every generation writes `translate(Xpx, Ypx) scale(sx, s)` or `none`.
+ * A sprite's transform in the squeeze. The row already takes it to `rows` of its height; across, it is drawn `fit` times
+ * the size its sprite settings give it, and that again down, so it keeps its shape. `fit` (Scott, 2026-12-06): the
+ * styled size when the art fits in the shorter box, otherwise only as much smaller as it needs (never smaller than
+ * `rows`, the old rule, which shrank every sprite with its row, so a wide Pokémon with empty space above and below it,
+ * like Rhyperior, came out far smaller than it had to). The box the art has to fit is the sprite's own picture height
+ * times `rows`, and the art's share of it comes from `spriteArtBox`; until that is known, `rows`. The sideways offset
+ * its sprite settings give it is kept whole, so it sits as far from the centre of its area as it does in the regular
+ * layout. (A `scale` property would shrink that offset too and pull every sprite towards its box's centre, right of
+ * where it was placed.) Every generation writes `translate(Xpx, Ypx) scale(sx, s)` or `none`.
  */
-function spriteTransform(transform: string | undefined, rows: number): string {
+export function spriteTransform(transform: string | undefined, rows: number, art?: ArtBox | null): string {
     const match = transform && /translate\(\s*([-\d.e]+)px\s*,\s*([-\d.e]+)px\s*\)\s*scale\(\s*([-\d.e]+)\s*,\s*([-\d.e]+)\s*\)/.exec(transform);
-    if (!match) return `scale(${rows}, 1)`;
-    const [, x, y, sx, sy] = match.map(Number);
-    return `translate(${x}px, ${y}px) scale(${sx * rows}, ${sy})`;
+    const [x, y, sx, sy] = match ? match.slice(1).map(Number) : [0, 0, 1, 1];
+    const tall = art ? (art.bottom - art.top) * Math.abs(sy) : 0;
+    const fit = tall > 0 ? Math.min(1, Math.max(rows, rows / tall)) : rows;
+    if (!match) return `scale(${fit}, ${fit / rows})`;
+    return `translate(${x}px, ${y}px) scale(${sx * fit}, ${(sy * fit) / rows})`;
 }
 
 /** The `scale` (a CSS property of its own, so it composes with a sprite's `transform`) that undoes the squeeze. */
@@ -154,7 +162,7 @@ function unsqueeze(child: EnemyNode, squeeze: Squeeze | null): Record<string, st
     }
     if (child.tag !== "img") return null;
     const cls = classText(child.class);
-    if (/sprite/i.test(cls)) return { transform: spriteTransform(styleTransform(child.style), rows) };
+    if (/sprite/i.test(cls)) return { transform: spriteTransform(styleTransform(child.style), rows, spriteArtBox(child.src)) };
     // A type icon placed on its own (gens 1-3: `ePkmnTypeIcons`, each at its own `left`): regular size, from its bottom
     // left, so the icons keep their size, the distance between them and their place in the corner of their area.
     if (/typeicon/i.test(cls)) return { scale: `1 ${1 / rows}`, "transform-origin": "left bottom" };
@@ -237,15 +245,22 @@ function drawFitted(layout: readonly EnemyChild[], fit: FittedRows, art: EnemyRo
     // The frames' shadows reach a little past their edges: each slice keeps up to half the gap beyond them.
     const reach = Math.floor(fit.gap / 2);
     const last = fit.rows.length - 1;
+    // The frame slices, all in one see-through group (`.stp-webcam-frames`, core/styles/enemyPanel.css), the art in it
+    // drawn solid. When the window is zoomed (main/index.ts fits it with a zoom factor) or Windows scales the screen, a
+    // canvas pixel is not a screen pixel, so the cut between two slices falls inside a screen pixel and both slices
+    // cover it only partly: the background showed through as a faint line across every row (Scott, 2026-12-06). So
+    // the scaled middle slice reaches one pixel under each corner slice, which is drawn over it; with the art solid
+    // inside the group, the overlap looks the same as one slice.
+    const frameBands: VNode[] = [];
     fit.rows.forEach((row, k) => {
         const top = row.from;
         const bottom = top + art.height;
         const shift = row.to - top;
         const end = row.to + row.height;
         const middle = (row.height - art.cornerTop - art.cornerBottom) / (art.height - art.cornerTop - art.cornerBottom);
-        out.push(
+        frameBands.push(
+            band(frames(), row.to + art.cornerTop - 1, end - art.cornerBottom + 1, `translateY(${shift}px) scaleY(${middle})`, top + art.cornerTop),
             band(frames(), k === 0 ? Math.min(cut, row.to) : row.to - reach, row.to + art.cornerTop, `translateY(${shift}px)`, 0),
-            band(frames(), row.to + art.cornerTop, end - art.cornerBottom, `translateY(${shift}px) scaleY(${middle})`, top + art.cornerTop),
             band(frames(), end - art.cornerBottom, end + reach, `translateY(${end - bottom}px)`, 0),
         );
         // The row's box reaches halfway to the next row (and from the header, and to the bottom of the canvas for the last).
@@ -254,6 +269,8 @@ function drawFitted(layout: readonly EnemyChild[], fit: FittedRows, art: EnemyRo
         const squeeze = { rows: row.scale, text: Math.min(1, row.scale * 1.2) };
         out.push(band(content.map((child) => draw(child, squeeze)), from, to, `translateY(${shift}px) scaleY(${row.scale})`, top));
     });
+    // Under the rows' content, as when each row pushed its own slices first.
+    out.splice(1, 0, h("div", { class: "stp-webcam-fit stp-webcam-band stp-webcam-frames", style: CANVAS_BOX }, frameBands));
     out.push(...pictures.map((child) => draw(child, null, picture)));
     return out;
 }
