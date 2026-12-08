@@ -1596,7 +1596,9 @@ export default defineComponent({
             const game = this.gameSelection
             const state = this.g3stateVariable
             //background texture settings
-            this.overlay_color =          MyStorage[`${newValue}`]?.overlay_color          ?? this.default_colors[dexDataRubySapphireEmerald[newValue]?.type_1]
+            // No overlay_color here: loadEvolutionStyle below sets it from the species' style key. Reading it from the bare
+            // species key (`Nidoqueen`, which holds no look) gave the type colour, and the sync style watcher saved that over
+            // the species' picked colour before loadEvolutionStyle read it, so a refresh lost it (2026-12-08).
             this.evolution =              MyStorage[`${newValue}`]?.evolution              ?? false
             this.evolution_splits_label = MyStorage[`${newValue}`]?.evolution_splits_label ?? ""
  

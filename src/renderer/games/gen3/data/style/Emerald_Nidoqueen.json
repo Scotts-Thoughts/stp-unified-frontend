@@ -1,5 +1,5 @@
 {
-  "overlay_color": "#a040a0",
+  "overlay_color": "#6691b4",
   "backgroundFlip": true,
   "backgroundScale": "126",
   "backgroundContrast": "131",
@@ -11,8 +11,8 @@
   "imageXOffset": "13",
   "pkmnNature": "Quiet",
   "pkmn_ability": "Poison Point",
-  "attempt_number": 4,
-  "finished_run_count": 4,
+  "attempt_number": 5,
+  "finished_run_count": 5,
   "backgroundTexture": "Poison",
   "hidden_power_type": "Dark",
   "hidden_power_index": "3",
