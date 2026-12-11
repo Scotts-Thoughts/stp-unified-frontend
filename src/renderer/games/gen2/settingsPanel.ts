@@ -33,7 +33,7 @@ const HM_ENCOUNTERS: [string, string, string][] = [
     ["ecruteak_city_poliwag", "toggle_EVENT_ENCOUNTER_ECRUTEAK_CITY_POLIWAG", "Ecruteak City - Poliwag"],
 ];
 
-/** The Hidden Power dropdown's options, in its order. */
+/** The Hidden Power dropdown's options, in its order (a Female pick can hide some: `hiddenPowerOptions`). */
 const HIDDEN_POWER_TYPES = [
     "Dark", "Ice", "Ground", "Rock", "Psychic", "Flying", "Fire", "Electric",
     "Water", "Dragon", "Ghost", "Bug", "Grass", "Steel", "Poison", "Fighting",
@@ -223,7 +223,7 @@ export function gen2SettingsPanel(vm: any): SettingsPanelSpec {
                 { kind: "choice", id: "dvs.mode", label: "DVs", options: [IV_MODE.automatic, IV_MODE.manual], get: () => vm.dv_mode, set: (v) => { vm.dv_mode = v; } },
                 {
                     kind: "choice", id: "dvs.hidden_power", label: "Hidden Power", actions: "cycle", available: automaticDvs,
-                    options: HIDDEN_POWER_TYPES, get: () => vm.hpType, set: (v) => { vm.hpType = v; },
+                    options: () => HIDDEN_POWER_TYPES.filter((t) => vm.hiddenPowerOptions.includes(t)), get: () => vm.hpType, set: (v) => { vm.hpType = v; },
                 },
                 { kind: "slot", id: "slot.dvs", slot: "dvs" },
             ],

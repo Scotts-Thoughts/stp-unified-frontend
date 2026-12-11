@@ -4,5 +4,6 @@
   "imageYOffset": -31,
   "imageFlip": true,
   "overlay_color": "#e69d4a",
-  "ui_saturation": 1.5
+  "ui_saturation": 1.5,
+  "selected_evolution_species": "Monferno"
 }

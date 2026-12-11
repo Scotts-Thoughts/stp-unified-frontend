@@ -7943,7 +7943,7 @@ export default defineComponent({
                     await this.game.properties.player.team[0].moves[0].pp.set(0, false),
                 ])
             }
-            if (species == 'Shaymin' || species == 'Shaymin (Land)' || species == 'Shaymin (Sky)' || species == 'Mew' || species == 'Deoxys') {
+            if (species == 'Shaymin' || species == 'Shaymin (Sky)' || species == 'Mew' || species == 'Deoxys') {
                 await Promise.all([
                     await this.game.properties.player.team[0].flags.fateful_encounter.set(true, false),
                 ])

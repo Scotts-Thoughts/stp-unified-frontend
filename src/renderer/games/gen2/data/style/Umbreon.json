@@ -1,6 +1,6 @@
 {
-  "finished_run_count": 3,
-  "attempt_number": 3,
+  "finished_run_count": 4,
+  "attempt_number": 6,
   "backgroundHue": "55",
   "backgroundContrast": 130,
   "backgroundBrightness": "51",
@@ -16,5 +16,5 @@
   "backgroundFlip": true,
   "backgroundBlur": 0,
   "backgroundXOffset": 0,
-  "kanto_badges": true
+  "kanto_badges": false
 }

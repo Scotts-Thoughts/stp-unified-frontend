@@ -102,6 +102,8 @@
                                 <span class="stp-stat-spc">Spc</span><span class="stp-stat-spc">15</span>
                             </div>
                             <div class="stp-hint">Base Power: {{ currentHpPower }}</div>
+                            <div class="stp-hint">Gender from Atk DV: {{ automaticGender }}</div>
+                            <div v-if="genderHpConflict" class="stp-hint gender_hp_conflict" style="color: #ff8a65;">{{ genderHpConflict }}</div>
                         </template>
                         <template v-else>
                             <!-- In Manual the Attack DV field decides the gender (the readout below the fields says which). -->
@@ -142,6 +144,10 @@
                             <div class="key_events_group">
                                 <span :class="keyEventStatusClass('radio_card')" title="Goldenrod Radio Tower quiz">Radio Card</span>
                                 <span :class="keyEventStatusClass('expn_card')" title="Lavender Radio Tower director: lets the radio wake Snorlax">Expn Card</span>
+                            </div>
+                            <div class="key_events_group">
+                                <span :class="machinePartStatusClass('picked_up')" title="Cerulean Gym: the hidden Machine Part (after meeting the Power Plant manager)">Machine Part</span>
+                                <span :class="machinePartStatusClass('returned')" title="Power Plant: Machine Part given back to the manager">Part Returned</span>
                             </div>
                         </div>
                         </div>
@@ -379,7 +385,7 @@ import { bindShortcuts } from "~/core/shortcuts/engine";
 import { addSplitBookmark, sendChapterMarker, shuckieBookmarksEnabled } from "~/core/logic/shuckieBookmarks";
 import { latestTimePerTrainer, pickSplitComparison } from "~/core/logic/splitComparison";
 import { markReminderMoves } from "~/core/logic/moveReminder";
-import { clampDvs, clampStat, DV_MAX, gen12Stat, gen2Gender, gen2HiddenPower, hpDv as hpDvOf, IV_MODE } from "~/core/logic/starterIvs";
+import { clampDvs, clampStat, DV_MAX, gen12Stat, gen2Gender, gen2HiddenPower, HIDDEN_POWER_TYPES, hpDv as hpDvOf, IV_MODE } from "~/core/logic/starterIvs";
 import { boxRunExtras } from "~/core/box/startRun";
 import { revealSplitFolder, splitPath } from "~/core/persistence/splitFiles";
 import { enemySpriteStyleMixin } from "~/core/overlay/enemySpriteStyleMixin";
@@ -993,6 +999,8 @@ export default defineComponent({
     },
 
     created() {
+        // A saved Female + Hidden Power pair the game can't make (see hiddenPowerOptions).
+        this.keepHpTypeValid()
         if (MyStorage[this.starter]) {
               // this.overlay_color = MyStorage[this.starter].overlay_color ?? "#000000";
             this.imageXOffset          = MyStorage[this.starter].imageXOffset          ?? 0;
@@ -1130,6 +1138,7 @@ export default defineComponent({
             MyStorage['starter'] = newValue
 
             // Re-apply HP DVs when starter changes (gender ratio may be different)
+            this.keepHpTypeValid()
             this.updateHiddenPowerDVs()
 
             // Set the new value for hChosenStarter so that the ROM responds to the change
@@ -1205,6 +1214,7 @@ export default defineComponent({
         // },
         pokemon_gender(newValue) {
             MyStorage["pokemon_gender"] = newValue
+            this.keepHpTypeValid()
             // Re-apply HP DVs when gender changes
             this.$nextTick(() => {
                 this.updateHiddenPowerDVs()
@@ -1212,6 +1222,7 @@ export default defineComponent({
         },
         hpType(newValue) {
             MyStorage["hpType"] = newValue
+            this.keepHpTypeValid() // a shortcut or preset can still name a type the hidden list left out
             // Re-apply HP DVs when HP type changes
             this.$nextTick(() => {
                 this.updateHiddenPowerDVs()
@@ -1682,6 +1693,38 @@ export default defineComponent({
         manualGender() {
             return gen2Gender(clampDvs(this.manual_dvs).atk, this.dexDataCrystal[this.starter]?.gender_ratio)
         },
+        /**
+         * The Hidden Power types the dropdown offers: all 16, except that a Female pick on a species
+         * whose female Attack DVs are only 0..1 (GENDER_F12_5) can't reach Fire..Dark, because the
+         * type's row is the Attack DV's low two bits (a game quirk, pokecrystal GetGender /
+         * HiddenPowerDamage). Every other ratio reaches all four rows.
+         */
+        hiddenPowerOptions() {
+            if (this.pokemon_gender !== 'Female') return HIDDEN_POWER_TYPES
+            const max = this.genderThresholds[this.dexDataCrystal[this.starter]?.gender_ratio]
+            if (max === null || max === undefined || max >= 3) return HIDDEN_POWER_TYPES
+            return HIDDEN_POWER_TYPES.filter((_, index) => Math.floor(index / 4) <= max)
+        },
+        /** The gender the Automatic DVs give (the Attack DV decides it in gen2). */
+        automaticGender() {
+            return gen2Gender(this.currentHpDVs.atk, this.dexDataCrystal[this.starter]?.gender_ratio)
+        },
+        /**
+         * Automatic only: why the chosen gender can't be honoured, or "". Female needs a low Attack
+         * DV, and the Hidden Power type fixes the Attack DV's low two bits, so some pairs can't exist
+         * (pokecrystal GetGender / HiddenPowerDamage). The Hidden Power is kept and the starter is male.
+         */
+        genderHpConflict() {
+            if (this.dv_mode == IV_MODE.manual || this.pokemon_gender !== 'Female') return ""
+            const ratio = this.dexDataCrystal[this.starter]?.gender_ratio
+            if (ratio === 'GENDER_F0') return `${this.starter} is always male, so it will be male.`
+            if (!this.currentHpDVs?.conflict) return ""
+            const max = this.genderThresholds[ratio]
+            // Type index is 4 * (atk & 3) + (def & 3): a female Atk DV 0..max reaches rows 0..min(max, 3).
+            const allowed = HIDDEN_POWER_TYPES.filter((_, index) => Math.floor(index / 4) <= Math.min(max, 3))
+            return `A female ${this.starter} can't have Hidden Power ${this.hpType}, so it will be male. ` +
+                `Female ${this.starter} can have: ${allowed.join(", ")}.`
+        },
         /** The game-area box's colour: Pokerus, damaged, status or healthy (core/logic/healthTracker.ts). */
         hp_tracker_style() {
             const lead = this.game.properties.player.team[0]
@@ -2038,6 +2081,16 @@ export default defineComponent({
         keyEventStatusClass(eventKey) {
             const value = this.game?.properties?.events?.key_events?.[eventKey]?.value;
             return this.statusPillClass(typeof value === "boolean" ? value : null);
+        },
+        // The game sets EVENT_FOUND_MACHINE_PART_IN_CERULEAN_GYM at new game (InitializeEventsScript) and clears it when
+        // the player first meets the Power Plant manager, so "picked up" = met the manager and the flag is set again.
+        // Returning the part sets both flags too, so a returned part also counts as picked up.
+        machinePartStatusClass(step) {
+            const events = this.game?.properties?.events?.key_events;
+            const flag = (key) => events?.[key]?.value === true;
+            const returned = flag("returned_machine_part");
+            const pickedUp = returned || (flag("met_power_plant_manager") && flag("found_machine_part"));
+            return this.statusPillClass(step === "returned" ? returned : pickedUp);
         },
         // Two colours only (Scott, 2026-11-30): green once done, red otherwise, including when the mapper has no value.
         statusPillClass(status) {
@@ -4513,6 +4566,11 @@ export default defineComponent({
             ])
             console.log(`Manual DVs written: Atk ${dvs.atk} Def ${dvs.def} Spe ${dvs.spe} Spc ${dvs.spc} (HP ${dvs.hp})`)
         },
+        /** A Hidden Power type the chosen gender can't have becomes the last one it can have (Steel for a 12.5%-female species). */
+        keepHpTypeValid() {
+            const options = this.hiddenPowerOptions
+            if (!options.includes(this.hpType)) this.hpType = options[options.length - 1]
+        },
         /**
          * Update Hidden Power DVs in the game based on current HP type and gender selection.
          * This writes the appropriate byte value to the patch properties.
@@ -4637,12 +4695,15 @@ export default defineComponent({
             }
 
             if (validAtkDVs.length === 0 || validDefDVs.length === 0) {
-                // No valid combination exists, fallback to standard (shouldn't happen)
+                // A game quirk: no female Attack DV gives this type (e.g. a 12.5%-female species is
+                // female only at Atk DV 0-1, so its Hidden Power can only be Fighting..Steel). The
+                // Hidden Power wins and the starter comes out male; `genderHpConflict` says so in the panel.
                 const byte = this.hiddenPowerTypeSelector[hpTypeName]
                 return {
                     atk: (byte & 0xF0) >>> 4,
                     def: byte & 0x0F,
-                    byte: byte
+                    byte: byte,
+                    conflict: true
                 }
             }
 

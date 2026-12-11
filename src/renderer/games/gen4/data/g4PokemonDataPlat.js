@@ -50144,8 +50144,8 @@ export const g4PokemonData =
             ],
             "weight": 37.0
         },
-        "Shaymin - Sky": {
-            "species": "Shaymin - Sky",
+        "Shaymin (Sky)": {
+            "species": "Shaymin (Sky)",
             "rom_id": 502,
             "base_hp": 100,
             "base_atk": 103,

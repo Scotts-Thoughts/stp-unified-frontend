@@ -1223,8 +1223,8 @@ export const pokedex_hgss = {
             {"species": "Mothim", "method": "level_male", "parameter": 20}
         ]
     },
-    "Shaymin (Land)": {
-        "species": "Shaymin (Land)",
+    "Shaymin": {
+        "species": "Shaymin",
         "rom_id": 492,
         "national_dex_number": 492,
         "base_stats": {
@@ -1317,7 +1317,7 @@ export const pokedex_hgss = {
         "egg_moves": [],
         "weight": 2.1,
         "evolution_family": [
-            {"species": "Shaymin (Land)", "method": null, "parameter": null},
+            {"species": "Shaymin", "method": null, "parameter": null},
             {"species": "Shaymin (Sky)", "method": null, "parameter": null}
         ]
     },
@@ -39675,7 +39675,7 @@ export const pokedex_hgss = {
         "egg_moves": [],
         "weight": 5.2,
         "evolution_family": [
-            {"species": "Shaymin (Land)", "method": null, "parameter": null},
+            {"species": "Shaymin", "method": null, "parameter": null},
             {"species": "Shaymin (Sky)", "method": null, "parameter": null}
         ]
     },

@@ -145,3 +145,24 @@
 - Fix: removed that one line; `loadEvolutionStyle`, which the same watcher runs right after, already sets the colour from the right key. Logged as known-legacy-bugs #196.
 - Verified: confirmed from Scott's saved data that `Emerald_Nidoqueen` (and `Emerald_Nidoking`, `Emerald_Mudkip`) held exactly the type colour, rewritten at the moment of the refresh. Not run: `npm run typecheck` (ran out of memory on the machine used) and `parity:drift` (Windows esbuild binary under Linux); the change only deletes one assignment, and only gen3 has a `starterString` watcher, so the drift check doesn't compare it.
 - Not verified: the running app. A colour lost before this fix has to be picked again once.
+
+## Gen 2: say when the picked gender can't go with the Hidden Power type
+- Cause: in Gen 2 a 12.5%-female species (Eevee line, starters, etc.) is female only at Attack DV 0-1, and the Hidden Power type fixes the Attack DV's low two bits, so female only allows Fighting through Steel. With Female + Hidden Power Dark (Scott's Vaporeon), Automatic quietly fell back to the male 15/15 spread. That's a game rule (pokecrystal GetGender / HiddenPowerDamage), so the fallback stays.
+- Fix: `getHiddenPowerDVs` now flags that fallback, and the DVs section in Automatic shows "Gender from Atk DV: Male/Female" plus an orange note when the picked gender can't happen, naming the Hidden Power types a female can have. Also notes when Female is picked for an always-male species.
+- Verified: `npm run typecheck` passes. `parity:drift` run on a clean clone with this file: the only failure (`load_all_settings`, gen5) is there without this change too; the members changed are gen2-only.
+- Then, at Scott's request: the Hidden Power list now leaves out types the picked gender can't have (`hiddenPowerOptions`; Female on a 12.5%-female species shows Fighting through Steel only). If the saved type isn't allowed (on load, on a gender or starter change, or from a shortcut or preset), it switches to Steel (`keepHpTypeValid`). The orange note stays as a fallback and now mostly shows only for Female on an always-male species.
+- Not verified: the running app (no harness run). Gen 1 has no gender and gens 3-5 pick gender from the PID, so nothing to port.
+
+## Gen 2 Events panel: Machine Part flags
+- New "Machine Part" and "Part Returned" pills in gen 2's Events panel (settings), next to Radio Card / Expn Card. Green once picked up in Cerulean Gym / given back at the Power Plant.
+- Both local DEPRECATED gen 2 mappers (Crystal, Gold/Silver) got three new `events.key_events` flags: `met_power_plant_manager`, `found_machine_part`, `returned_machine_part` (addresses from pret's `event_flags.asm`, checked against the existing slowpoketail/Dratini addresses). A mapper reinstall drops them; `docs/mapper-matrix.md` says how to put them back.
+- The game sets the "found Machine Part" flag at new game and clears it when you meet the manager, so "picked up" = met the manager and the flag set again (`machinePartStatusClass`).
+- Checked: `npm run typecheck` passes. `parity:drift` fails on `watch.starter` (gen2) and `load_all_settings` (gen5), both from other uncommitted edits, not this one. Not checked in a running game or the harness.
+
+## Gen 4 Shaymin: one species with Land and Sky forms
+- Gen 4 called Land Forme "Shaymin (Land)". Now it's plain "Shaymin" in the Diamond/Pearl, Platinum and HG/SS dexes (and the enemy sprite scales, the old Platinum table, the bundled style files `Platinum_Shaymin.json` / `HeartGold and SoulSilver_Shaymin.json`, and `tools/pokemon-style/data/dex.json`, rebuilt with `dump-dex.ts`).
+- Shaymin is now in gen 4's `forms.js` like Wormadam: "Shaymin" = form 0, "Shaymin (Sky)" = form 1. Picking either in the Solo Pokemon dropdown writes the form byte to the game, and the evolution toggle can switch between them, since both are in Shaymin's family list. A bare "Shaymin" from the mapper follows the form the game holds.
+- Gen 4 had no art for either name; added `images/gen4/pokemon/Shaymin (Sky).webp` (same file as "Shaymin - Sky"). Land uses the existing `Shaymin.webp`.
+- Logged as known-legacy-bugs #197. Gen 5 (and gens 6/7) already did it this way; gens 1-3 have no Shaymin.
+- Checked: `npm run typecheck` passes; a script confirmed the form table and each dex's Shaymin keys and family lists. `parity:drift` fails only on `watch.starter` (gen2) and `load_all_settings` (gen5), both other edits. Not checked: the harness (no recording has a Shaymin) or a real game.
+- Not done: a "user_" style override saved under the old "Shaymin (Land)" name in the app's storage won't carry over (the bundled files were empty). Sky Forme reverts to Land at night or when frozen in the real game; the overlay may write Sky back when Shaymin next shows up as the lead, as it does for the picked Wormadam cloak.

@@ -1098,8 +1098,8 @@ export const pokedex_dp = {
             {"species": "Mothim", "method": "level_male", "parameter": 20}
         ]
     },
-    "Shaymin (Land)": {
-        "species": "Shaymin (Land)",
+    "Shaymin": {
+        "species": "Shaymin",
         "rom_id": 492,
         "national_dex_number": 492,
         "base_stats": {
@@ -1180,7 +1180,7 @@ export const pokedex_dp = {
         "egg_moves": [],
         "weight": 2.1,
         "evolution_family": [
-            {"species": "Shaymin (Land)", "method": null, "parameter": null}
+            {"species": "Shaymin", "method": null, "parameter": null}
         ]
     },
     "Drapion": {

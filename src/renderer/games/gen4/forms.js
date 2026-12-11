@@ -9,13 +9,17 @@
  * stamped onto the party's form byte. Keyed by the mapper's species name; each form maps its
  * pokedex key to the game's form index.
  *
- * Rotom, Giratina, Shaymin and Deoxys also carry a form byte and their forms are keyed in the
- * gen4 dexes ("Rotom (Heat)", "Giratina (Altered)", ...), but the overlay has neither per-form
- * art nor a bare-name alias for them, so a bare "Giratina" stays "Giratina" for now. Adding a
- * species here is a data change once its art is in place.
+ * Shaymin's Land Forme is keyed by the bare name, as in gen5, so "Shaymin" needs no alias and
+ * "Shaymin (Sky)" is its only other form (Platinum and HGSS; Diamond/Pearl's dex has no Sky).
+ *
+ * Rotom, Giratina and Deoxys also carry a form byte and their forms are keyed in the gen4 dexes
+ * ("Rotom (Heat)", "Giratina (Altered)", ...), but the overlay has neither per-form art nor a
+ * bare-name alias for them, so a bare "Giratina" stays "Giratina" for now. Adding a species here
+ * is a data change once its art is in place.
  */
 export const POKEMON_FORMS = {
     "Wormadam": { "Wormadam (Plant)": 0, "Wormadam (Sandy)": 1, "Wormadam (Trash)": 2 },
+    "Shaymin" : { "Shaymin": 0, "Shaymin (Sky)": 1 },
 };
 
 // Flat pokedex key -> { base, form } lookup, so `species in POKEMON_FORM_INFO` doubles as
