@@ -1029,6 +1029,15 @@ choice (Yanma stored under Yanmega) left the old art on screen after "Evolving t
 change here with `tools/markers/lead-evolution-wiring.ts` over a real memory log, and in the real app with
 `tools/markers/mem-to-scenario.ts` -> `make-fixture.ts` -> `run.ts` (`tools/markers/README.md`).
 
+**Form changes in play** (gens 4-7, 2026-12-12). Shaymin's Gracidea and night revert, Rotom's appliances, Giratina's
+Griseous Orb, the Reveal Glass, DNA Splicers, Oricorio's nectar change only the party's form byte (gen4
+`flags.alternate_forms`, gen5-7 `flags.alternate_form`), never the species, so no species event fires. Gens 4-5 watch
+the byte and `checkLeadFormChange` (`leadEvolutionMixin.ts`) moves the Solo Pokemon to the form the game holds, as the
+Form dropdown does, for the run's own Pokemon only. Trap: when the starter is handed over the byte still holds the
+default form until the overlay stamps the picked one, so the check waits until the same personality value has led for
+1.5 s; otherwise the hand-over would undo the user's pick. `resolveIncomingSpecies` still lets the pick win for a bare
+species name (that's the hand-over rule). The 3DS overlay reads the byte through `partySpecies` (`gen6/logic/species.ts`).
+
 **Player profiles** (2026-11-24). A profile file is `{ format: 1, id, name, picture, created, buckets }`. Each
 bucket (one per game pair, `core/profile/buckets.ts`) holds the summed `player`/`enemy`/`other` counts and its
 `runs`. A run keeps the battle ids it added (`battle_ids`) and the ones it only marked as handled

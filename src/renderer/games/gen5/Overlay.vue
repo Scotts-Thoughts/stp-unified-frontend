@@ -461,7 +461,7 @@ const rowMove = (row) => row.move ?? row.Move;
 const rowType = (row) => row.type ?? row.Type;
 
 export default defineComponent({
-    mixins: [enemySpriteStyleMixin({ enemySpriteScaleManager }), formattersMixin, naturesMixin, manualIvsMixin, speciesArtMixin, overlayCommonMixin, battleMathMixin, dsPairMixin, rightPanelModeMixin("right_ui"), steadyHeldItemMixin(vm => vm.heldItem), soloStyleCopyMixin(MyStorage), leadEvolutionMixin(MyStorage, { dex: (vm) => vm.g5PokemonData, flagsInEvoStateKey: false })],
+    mixins: [enemySpriteStyleMixin({ enemySpriteScaleManager }), formattersMixin, naturesMixin, manualIvsMixin, speciesArtMixin, overlayCommonMixin, battleMathMixin, dsPairMixin, rightPanelModeMixin("right_ui"), steadyHeldItemMixin(vm => vm.heldItem), soloStyleCopyMixin(MyStorage), leadEvolutionMixin(MyStorage, { dex: (vm) => vm.g5PokemonData, flagsInEvoStateKey: false, formInfo: POKEMON_FORM_INFO })],
     components: {
         ClockFrame,
         FaultsBox,
@@ -5111,12 +5111,18 @@ export default defineComponent({
             // form of the reported species (its byte gets stamped on hand-over); otherwise the form
             // byte the game holds picks the entry, which is how a Burmy that evolved wearing a Sandy
             // cloak lands on "Wormadam (Sandy)". Species without forms pass through.
-            const forms = POKEMON_FORMS[rawName]
-            if (!forms) return rawName
+            if (!POKEMON_FORMS[rawName]) return rawName
             if (POKEMON_FORM_INFO[this.starter]?.base === rawName) return this.starter
+            return this.formFromGame(rawName) ?? rawName
+        },
+        formFromGame(rawName) {
+            // The pokedex key for the form the game holds on the lead party slot, or null when
+            // `rawName` has no forms, the byte isn't readable or it names a form the dex in play lacks
+            const forms = POKEMON_FORMS[rawName]
+            if (!forms) return null
             const form_byte = this.game?.properties?.player?.team?.[0]?.flags?.alternate_form?.value
             const from_game = Object.keys(forms).find(species => forms[species] === form_byte)
-            return from_game && this.g5PokemonData?.[from_game] ? from_game : rawName
+            return from_game && this.g5PokemonData?.[from_game] ? from_game : null
         },
         applyPokemonForm(species) {
             // gen5 party data is read out of a synthetic decrypted container that the mapper's
@@ -7686,7 +7692,15 @@ export default defineComponent({
             // Update tracked personality value
             this.last_known_personality_value = newProp.value;
             this.trackEvolutionLead();
+            this.noteFormLead();
             this.checkLeadEvolution();
+        });
+
+        // A form change in play (Gracidea, Griseous Orb, Rotom's appliances, Reveal Glass, DNA Splicers)
+        // changes only this byte, never the species (leadEvolutionMixin checkLeadFormChange)
+        this.game.properties.player.team[0].flags?.alternate_form?.change(() => {
+            this.trackEvolutionLead();
+            this.checkLeadFormChange();
         });
 
         // Species change handler - handles both normal species changes and evolution

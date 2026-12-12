@@ -492,7 +492,7 @@ import { movepoolTitle, secondScreenPart, SECOND_SCREEN_TUTOR_LIMIT } from "~/co
 let attack, basePower, battle_end, calculated_stats, damageMax, damageMin, debugging_mode, defense, encounters_off, encounters_on, fling_power, gen3abilities, h, level, m, maxPercentage, minPercentage, modifier_table, nature, newColor, part1, part2, part3, part4, pid, power, shuckie_blackouts, shuckie_resets, specialA, specialD, stab, stageModification, starterType, timecode, turn_count, type, type1, type2, typeString, usableVitamins, vitaminsUsed;
 
 export default defineComponent({
-    mixins: [enemySpriteStyleMixin({ enemySpriteScaleManager }), formattersMixin, naturesMixin, manualIvsMixin, speciesArtMixin, overlayCommonMixin, battleMathMixin, dsPairMixin, rightPanelModeMixin("right_ui"), steadyHeldItemMixin(vm => vm.heldItem), soloStyleCopyMixin(MyStorage), leadEvolutionMixin(MyStorage, { dex: (vm) => vm.g4PokemonData, flagsInEvoStateKey: true })],
+    mixins: [enemySpriteStyleMixin({ enemySpriteScaleManager }), formattersMixin, naturesMixin, manualIvsMixin, speciesArtMixin, overlayCommonMixin, battleMathMixin, dsPairMixin, rightPanelModeMixin("right_ui"), steadyHeldItemMixin(vm => vm.heldItem), soloStyleCopyMixin(MyStorage), leadEvolutionMixin(MyStorage, { dex: (vm) => vm.g4PokemonData, flagsInEvoStateKey: true, formInfo: POKEMON_FORM_INFO })],
     components: { ClockFrame, FaultsBox, MoveList, PopupBox, GameClock, ConfirmButton, SettingsPanel, Movepool, SplitsPanel, EnemyTeamPanel, StatTiles, ExpBar, BadgeRow, SpeciesArt, TypeBadges, InfoRow },
     props: ["game"],
     provide() {
@@ -7321,7 +7321,15 @@ export default defineComponent({
             // Update tracked personality value
             this.last_known_personality_value = newProp.value;
             this.trackEvolutionLead();
+            this.noteFormLead();
             this.checkLeadEvolution();
+        });
+
+        // A form change in play (Shaymin's Gracidea and night revert) changes only this byte, never the
+        // species (leadEvolutionMixin checkLeadFormChange). Also a Burmy's cloak landing after it evolved.
+        this.game.properties.player.team[0].flags?.alternate_forms?.change(() => {
+            this.trackEvolutionLead();
+            this.checkLeadFormChange();
         });
 
         // Species change handler - handles both normal species changes and evolution

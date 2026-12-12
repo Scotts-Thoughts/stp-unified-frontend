@@ -39,6 +39,42 @@ export function abilityName(value: unknown): string | null {
     return name === null ? null : (ABILITY_ALIASES[name] ?? name);
 }
 
+/**
+ * Forms the game keeps outside battle, by the party's form byte (`flags.alternate_form`): index -> pokedex key. The
+ * mappers report the bare species, so the form byte picks the entry, as gens 4-5 do (their `forms.js`). Battle-only
+ * forms (Castform, Zen Mode, Pirouette, Blade, School, Core, Ultra, Ash, Complete) are left out: the party keeps its
+ * own form through a battle. A form the game in play's pokedex lacks falls back to the bare species.
+ */
+const PARTY_FORMS: Record<string, Record<number, string>> = {
+    Deoxys: { 1: "Deoxys (Attack)", 2: "Deoxys (Defense)", 3: "Deoxys (Speed)" },
+    Wormadam: { 1: "Wormadam (Sandy)", 2: "Wormadam (Trash)" },
+    Rotom: { 1: "Rotom (Heat)", 2: "Rotom (Wash)", 3: "Rotom (Frost)", 4: "Rotom (Fan)", 5: "Rotom (Mow)" },
+    Giratina: { 1: "Giratina (Origin)" },
+    Shaymin: { 1: "Shaymin (Sky)" },
+    Basculin: { 1: "Basculin (Blue Striped)" },
+    Tornadus: { 1: "Tornadus (Therian)" },
+    Thundurus: { 1: "Thundurus (Therian)" },
+    Landorus: { 1: "Landorus (Therian)" },
+    Kyurem: { 1: "Kyurem (White)", 2: "Kyurem (Black)" },
+    Floette: { 5: "Floette (Eternal)" },
+    Meowstic: { 1: "Meowstic (Female)" },
+    Pumpkaboo: { 1: "Pumpkaboo (Small)", 2: "Pumpkaboo (Large)", 3: "Pumpkaboo (Super)" },
+    Gourgeist: { 1: "Gourgeist (Small)", 2: "Gourgeist (Large)", 3: "Gourgeist (Super)" },
+    Hoopa: { 1: "Hoopa (Unbound)" },
+    Zygarde: { 1: "Zygarde (10)", 2: "Zygarde (10)" },
+    Oricorio: { 1: "Oricorio (Pom Pom)", 2: "Oricorio (Pau)", 3: "Oricorio (Sensu)" },
+    Lycanroc: { 1: "Lycanroc (Midnight)", 2: "Lycanroc (Dusk)" },
+    Necrozma: { 1: "Necrozma (Dusk)", 2: "Necrozma (Dawn)" },
+};
+
+/** The pokedex key for a party Pokemon: its species, or its form's entry when the form byte names one the game has. */
+export function partySpecies(data: GameData, species: unknown, form: unknown): string | null {
+    const name = speciesName(species);
+    if (name === null) return null;
+    const key = PARTY_FORMS[name]?.[Number(form) || 0];
+    return key && data.pokedex[key] ? key : name;
+}
+
 export function dexEntry(data: GameData, species: unknown): DexEntry | null {
     const name = speciesName(species);
     return name === null ? null : (data.pokedex[name] ?? null);

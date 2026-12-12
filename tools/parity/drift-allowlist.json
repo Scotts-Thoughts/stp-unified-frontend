@@ -788,6 +788,15 @@
     },
     {
       "section": "methods",
+      "name": "formFromGame",
+      "reason": "mapper and dex names: gen4's form byte is flags.alternate_forms and its dex g4PokemonData, gen5's flags.alternate_form and g5PokemonData; otherwise the same.",
+      "bodies": {
+        "gen4": "138ac250db36",
+        "gen5": "1b574d35e744"
+      }
+    },
+    {
+      "section": "methods",
       "name": "freezeEncounters",
       "reason": "UNREVIEWED: gen3 | gen4 (gen3 121L, gen4 8L)",
       "bodies": {
@@ -1370,7 +1379,7 @@
       "reason": "quirk: same rule in both (the selection wins when it is a form of the reported species, else the form byte the game holds, else the default form); the bodies differ only in the mapper's flag name (gen4 alternate_forms, gen5 alternate_form), the dex (g4PokemonData / g5PokemonData) and gen4's bare-name alias for the default form (\"Wormadam\" -> \"Wormadam (Plant)\", gen5 keys the default form by the bare name).",
       "bodies": {
         "gen4": "c3c839aea954",
-        "gen5": "9fbc280d448c"
+        "gen5": "55abf4a5a49d"
       }
     },
     {

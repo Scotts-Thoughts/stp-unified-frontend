@@ -218,7 +218,7 @@ import { trainerLabel, wireThreeDsChapterMarkers } from "./chapterMarkers";
 import { BADGE_BOX_DY, badgeCellStyle, battlePopups, expBarLayouts, expBarTiming, faultsFontSizes, faultsLayout, infoRows, moveListLayout, playerMoveList, statTiles, statsHeader, typeBadges } from "./playerPanel";
 import { ENEMY_ROW_ART, enemyTeamLayout, enemyTeamView } from "./enemyPanel";
 import { STAT_KEYS, basePower, hiddenPowerType, moveTypeFor, shownPower, withStage } from "./logic/battle";
-import { abilityName, dexEntry, evolutionFamily, fullyEvolved, headerType, moveName, speciesArtPath, speciesList, speciesName } from "./logic/species";
+import { abilityName, dexEntry, evolutionFamily, fullyEvolved, headerType, moveName, partySpecies, speciesArtPath, speciesList, speciesName } from "./logic/species";
 import { RIGHT_PANEL_LINES, ART_BOX, ZONES, zoneStyle } from "./layout";
 import { Timer } from "./logic/Timer.js";
 import PubSub from "./logic/PubSub.js";
@@ -464,7 +464,8 @@ export default defineComponent({
         solo() {
             const P = this.game.properties;
             const lead = P.player?.team?.[0];
-            const species = speciesName(value(lead?.species));
+            // The form byte picks the form's entry (Shaymin's Gracidea, Rotom's appliances, Oricorio's nectar)
+            const species = partySpecies(this.tables, value(lead?.species), value(lead?.flags?.alternate_form));
             const present = species !== null && (Number(value(P.player?.team_count)) || 0) > 0;
             const record = this.in_battle ? P.battle?.player_team?.[0] : null;
             const inBattle = present && !!record && speciesName(value(record.species)) !== null;

@@ -17,12 +17,58 @@
  *
  * Gen3 keeps its own handler: its starter stays the base species through an evolution.
  *
+ * Form changes in play (2026-12-12): Shaymin's Gracidea and its night revert, Giratina's Griseous Orb,
+ * Rotom's appliances, the Reveal Glass, the DNA Splicers... change the form byte, not the species, so
+ * no species event fires. `checkLeadFormChange` runs on the form byte's change and moves the Solo
+ * Pokemon to the form the game now holds, as picking it in the Form dropdown does. Only for the run's
+ * Pokemon, and only once it has led for FORM_SETTLE_MS: when the starter is handed over, the byte
+ * still holds the default form for a moment before the overlay stamps the picked one (syncFormByte /
+ * applyPokemonForm), and that moment must not undo the pick.
+ *
  * `storage` is the generation's `MyStorage`; `dex(vm)` its active pokedex; `flagsInEvoStateKey` says
- * where the generation keeps the Evolution flags (gen4 `evoState_<Game>_<Species>`, gen5 the species key).
+ * where the generation keeps the Evolution flags (gen4 `evoState_<Game>_<Species>`, gen5 the species key);
+ * `formInfo` its `POKEMON_FORM_INFO` (form -> { base, form }). The generation provides `formFromGame(raw)`.
  */
-export function leadEvolutionMixin(storage, { dex, flagsInEvoStateKey }) {
+const FORM_SETTLE_MS = 1500;
+// Per overlay: the lead ("species|personality value") and since when it has led. Not component data,
+// so nothing reacts to it and the generations' data() blocks stay as they are.
+const formLeads = new WeakMap();
+
+export function leadEvolutionMixin(storage, { dex, flagsInEvoStateKey, formInfo = {} }) {
     return {
         methods: {
+            noteFormLead() {
+                // Remembers which Pokemon leads and since when, by personality value: a new Pokemon restarts
+                // the clock, its own evolution or form change doesn't (a Burmy's cloak lands a moment after it
+                // evolves, and that must still count)
+                const key = this.game?.properties?.player?.team?.[0]?.internals?.personality_value?.value;
+                const seen = formLeads.get(this);
+                if (seen?.key !== key) formLeads.set(this, { key, since: Date.now() });
+                return formLeads.get(this);
+            },
+            checkLeadFormChange() {
+                // The game changed the run's Pokemon's form (see the header). Returns the form switched to, or null.
+                const lead = this.game?.properties?.player?.team?.[0];
+                const raw = lead?.species?.value;
+                const pv = lead?.internals?.personality_value?.value;
+                const seen = this.noteFormLead();
+                if (!raw || !pv || Date.now() - seen.since < FORM_SETTLE_MS) return null;
+                if (!this.evolution_lead_pvs?.includes(pv)) return null;
+                if ((formInfo[this.starter]?.base ?? this.starter) !== raw) return null;
+                const form = this.formFromGame(raw);
+                if (!form || form === this.starter) return null;
+                console.log(`Form change in game: ${this.starter} -> ${form}`);
+                if (this.evolution == true) {
+                    // As after an evolution: the starter watcher shows the family member stored under the
+                    // new starter's key, so make that the form itself rather than a stale earlier choice
+                    const key = `${this.game?.properties?.meta?.game_name?.value}_${form}`;
+                    storage[key] = { ...(storage[key] || {}), selected_evolution_species: form };
+                    this.selected_evolution_species = form;
+                }
+                this.starter = form;
+                this.last_known_species = form;
+                return form;
+            },
             trackEvolutionLead() {
                 // Remembers which Pokemon is the run's: the party lead's personality value while the lead
                 // is the Solo Pokemon. An evolution keeps the personality value, so a later lead of another
