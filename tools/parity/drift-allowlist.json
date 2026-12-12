@@ -132,6 +132,15 @@
     },
     {
       "section": "computed",
+      "name": "form_base_species",
+      "reason": "gen5 also maps battle-only forms (Castform, Darmanitan, Meloetta) to their base through baseSpeciesOf; gen4 has none, so it reads POKEMON_FORM_INFO directly.",
+      "bodies": {
+        "gen4": "23bd41815bc6",
+        "gen5": "5b43576cbc16"
+      }
+    },
+    {
+      "section": "computed",
       "name": "game_data",
       "reason": "UNREVIEWED: gen3 | gen4 | gen5 (gen3 8L, gen4 5L, gen5 17L)",
       "bodies": {
@@ -241,6 +250,24 @@
         "gen3": "0d1ef491769f",
         "gen4": "4dbc01b6a698",
         "gen5": "7b7576aef56c"
+      }
+    },
+    {
+      "section": "computed",
+      "name": "pokemon_form_note",
+      "reason": "each generation's own forms: gen4 has only Shaymin (Sky)'s note; gen5 adds Giratina, Keldeo and Rotom.",
+      "bodies": {
+        "gen4": "874c9cc8b9c3",
+        "gen5": "1e148eb1949f"
+      }
+    },
+    {
+      "section": "computed",
+      "name": "pokemon_form_options",
+      "reason": "dex name: gen4 filters by g4PokemonData, gen5 by g5PokemonData; otherwise the same.",
+      "bodies": {
+        "gen4": "b241dd659d08",
+        "gen5": "d24bdfe05be6"
       }
     },
     {

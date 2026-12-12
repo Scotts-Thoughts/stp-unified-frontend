@@ -3559,7 +3559,15 @@ export default defineComponent({
 
             // Gender
             const gender = this.pkmn_gender == 'Male' ? 254 : 1
-            // Ability
+            // Ability. Never write an empty one (id 0 has no name in the game or the mapper): fall back
+            // to the species' first ability, as gen4's setStartingStats does
+            if (!this.ability_glossary[data_object.ability] && pokedex?.abilities?.[0]) {
+                const fallback = Object.keys(this.ability_glossary).find(key => this.ability_glossary[key] === pokedex.abilities[0])
+                if (fallback != null) {
+                    console.warn(`[starter] ability ${data_object.ability} is not a known ability for ${starter}; writing ${pokedex.abilities[0]}`)
+                    data_object.ability = fallback
+                }
+            }
             const ability_name = this.ability_glossary[data_object.ability]
             const ability_index = pokedex.abilities.indexOf(ability_name)
             byteArrayDecrypted[0x15] = parseInt(data_object.ability) // Set current ability

@@ -75,6 +75,9 @@
                         <div v-if="style_mode_active" class="stp-hint">{{ style_mode_index + 1 }} / {{ style_mode_species_list.length }} — <strong>{{ styleModeCurrentSpecies() }}</strong></div>
                     </template>
                 </template>
+                <template #formNote>
+                    <div class="stp-hint">Each form styles separately.<template v-if="pokemon_form_note"> {{ pokemon_form_note }}</template></div>
+                </template>
                 <template #ivs>
                     <div v-if="iv_mode == 'Automatic'" class="stp-ivgrid">
                         <span class="stp-stat-hp">HP</span><span class="stp-stat-hp">{{ hiddenpowers[hidden_power_type]?.[hidden_power_index]?.[0] }}</span>
@@ -471,7 +474,7 @@ import { trainers_plat as platinum_trainers } from "./data/trainers/platinum.js"
 import { pokedex_dp } from "./data/pokedex/diamond_pearl.js";
 import { pokedex_hgss } from "./data/pokedex/heartgold_soulsilver.js";
 import { pokedex_plat } from "./data/pokedex/platinum.js";
-import { POKEMON_FORMS, POKEMON_FORM_INFO, DEFAULT_FORM_ALIASES } from "./forms.js";
+import { POKEMON_FORMS, POKEMON_FORM_INFO, POKEMON_FORM_LABELS, DEFAULT_FORM_ALIASES } from "./forms.js";
 import { post_game_moves } from "./data/post_game_moves.js";
 import { stageModifiersData } from "./data/stageModifiers.js";
 import { textures } from "./data/textures.js";
@@ -1733,6 +1736,38 @@ export default defineComponent({
         // },
     },
     computed: {
+        form_base_species() {
+            return POKEMON_FORM_INFO[this.starter]?.base ?? this.starter
+        },
+        pokemon_form_options() {
+            // Only the forms the dex in play knows (Diamond / Pearl has no Sky Forme)
+            const forms = POKEMON_FORMS[POKEMON_FORM_INFO[this.starter]?.base]
+            if (!forms) return []
+            return Object.keys(forms)
+                .filter(species => this.g4PokemonData?.hasOwnProperty(species))
+                .map(species => ({ species, label: POKEMON_FORM_LABELS[species] ?? species }))
+        },
+        show_pokemon_forms() {
+            return this.pokemon_form_options.length > 1
+        },
+        pokemon_form: {
+            // Forms are real pokedex entries, so the dropdown just moves `starter` between them:
+            // base stats, movepool and the style storage key all follow the species, each form
+            // styles independently, and the starter watcher's syncFormByte stamps the game's form
+            get() {
+                return this.starter
+            },
+            set(species) {
+                this.starter = species
+            }
+        },
+        pokemon_form_note() {
+            // In-game rules that can undo a stamped form
+            switch (this.starter) {
+                case "Shaymin (Sky)": return "Reverts to Land Forme at night or when frozen."
+            }
+            return ""
+        },
         // The RNG NPCs of the game being played (the picked box art before a game is read).
         rng_npcs_here() {
             const game = this.game?.properties?.meta?.game_name?.value || this.selected_game;
@@ -7840,9 +7875,15 @@ export default defineComponent({
             
             // A boxed Pokemon's run (core/box/startRun.ts): same nature, gender and ability, its shininess.
             personalityValue = await boxRunPid(4, personalityValue)
-            const ability   = this.pkmn_ability
             const species   = this.starter
             const pkmnData  = this.g4PokemonData[this.starter]
+            // Never write an empty ability: the game would hold id 0, which has no name, and the
+            // queuer's re-filming probe then fails on that replay (p-giratina-3, 2026-12-09)
+            let ability     = this.pkmn_ability
+            if (!ability && pkmnData?.abilities?.[0]) {
+                console.warn(`[starter] no ability picked for ${species}; writing ${pkmnData.abilities[0]}`)
+                ability = pkmnData.abilities[0]
+            }
             const level     = 5
             const natures   = this.natures[this.pkmnNature]
             let player_starter = this.starter_choice

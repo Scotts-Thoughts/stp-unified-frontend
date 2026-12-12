@@ -22,6 +22,12 @@ export const POKEMON_FORMS = {
     "Shaymin" : { "Shaymin": 0, "Shaymin (Sky)": 1 },
 };
 
+// Form dropdown labels (Settings > Form), gen5's wording
+export const POKEMON_FORM_LABELS = {
+    "Wormadam (Plant)": "Plant Cloak", "Wormadam (Sandy)": "Sandy Cloak", "Wormadam (Trash)": "Trash Cloak",
+    "Shaymin": "Land Forme", "Shaymin (Sky)": "Sky Forme",
+};
+
 // Flat pokedex key -> { base, form } lookup, so `species in POKEMON_FORM_INFO` doubles as
 // "does this species have forms?" and the base species is one property away
 export const POKEMON_FORM_INFO = {};

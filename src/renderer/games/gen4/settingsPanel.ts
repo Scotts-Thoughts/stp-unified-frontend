@@ -252,6 +252,19 @@ export function gen4SettingsPanel(vm: any, presets?: PresetHost): SettingsPanelS
             ],
         },
         {
+            title: "Form",
+            available: () => !!vm.show_pokemon_forms,
+            controls: [
+                {
+                    // `pokemon_form` is a computed whose setter moves `starter` to the picked form.
+                    kind: "choice", id: "form", label: () => `${vm.form_base_species} Form`, actionLabel: "Form", actions: "cycle",
+                    options: () => vm.pokemon_form_options.map((o: any) => ({ value: o.species, label: o.label })),
+                    get: () => vm.pokemon_form, set: (v) => { vm.pokemon_form = v; },
+                },
+                { kind: "slot", id: "slot.form_note", slot: "formNote" },
+            ],
+        },
+        {
             title: "IVs",
             controls: [
                 { kind: "choice", id: "ivs.mode", label: "IVs", options: [IV_MODE.automatic, IV_MODE.manual], get: () => vm.iv_mode, set: (v) => { vm.iv_mode = v; } },
