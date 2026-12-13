@@ -280,6 +280,34 @@
     color: var(--stp-muted);
 }
 
+/* a slider's value: click it to type an exact number */
+.stp-settings .stp-value-editable {
+    cursor: text;
+    border-bottom: 1px dotted transparent;
+}
+
+.stp-settings .stp-value-editable:hover {
+    color: var(--stp-text);
+    border-bottom-color: var(--stp-muted);
+}
+
+.stp-settings .stp-value-edit {
+    flex: 0 0 auto;
+    width: 52px;
+    height: 18px;
+    margin: 0;
+    padding: 0 4px;
+    background: var(--stp-field);
+    color: var(--stp-text);
+    border: 1px solid var(--stp-accent);
+    border-radius: var(--stp-radius-small);
+    font: inherit;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    outline: none;
+}
+
 .stp-settings .stp-inline {
     display: flex;
     gap: 6px;

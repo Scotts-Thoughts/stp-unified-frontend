@@ -39,14 +39,22 @@
         </span>
     </div>
 
-    <!-- slider: label, range, value -->
+    <!-- slider: label, range, value (click the value to type an exact number) -->
     <label v-else-if="c.kind === 'slider'" class="stp-row stp-slider" :title="c.title">
         <span class="stp-label">{{ labelText }}</span>
         <input
             type="range" class="stp-range" :class="c.class" :min="c.min" :max="c.max" :step="c.step ?? 1"
             :value="c.get()" @input="c.set(Number(($event.target as HTMLInputElement).value))"
         >
-        <span class="stp-value stp-value-small">{{ sliderText }}</span>
+        <input
+            v-if="editingSlider" ref="sliderEdit" type="text" inputmode="decimal" class="stp-value-edit"
+            :value="sliderText" @keydown.enter.prevent="commitSliderEdit" @keydown.esc.prevent="cancelSliderEdit"
+            @blur="commitSliderEdit"
+        >
+        <span
+            v-else class="stp-value stp-value-small stp-value-editable"
+            :title="`Click to type an exact value (${c.min} to ${c.max})`" @click.prevent="startSliderEdit"
+        >{{ sliderText }}</span>
     </label>
 
     <!-- text: label above, field (+ button) -->
@@ -133,10 +141,34 @@ export default defineComponent({
         sliderText(): string {
             const v = Number(this.c.get());
             if (!Number.isFinite(v)) return "";
-            return Number.isInteger(v) ? String(v) : v.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
+            // Up to 3 decimals, so a typed value finer than the slider's step still shows as typed.
+            return Number.isInteger(v) ? String(v) : v.toFixed(3).replace(/0+$/, "").replace(/\.$/, "");
         },
     },
+    data() {
+        return { editingSlider: false };
+    },
     methods: {
+        startSliderEdit() {
+            this.editingSlider = true;
+            this.$nextTick(() => {
+                const input = this.$refs.sliderEdit as HTMLInputElement | undefined;
+                input?.focus();
+                input?.select();
+            });
+        },
+        /** Enter or clicking away: keep the typed number, kept within the slider's range. Anything else is ignored. */
+        commitSliderEdit(event: Event) {
+            if (!this.editingSlider) return;
+            this.editingSlider = false;
+            const text = (event.target as HTMLInputElement).value.trim().replace(",", ".");
+            const v = Number(text);
+            if (text === "" || !Number.isFinite(v)) return;
+            this.c.set(Math.min(this.c.max, Math.max(this.c.min, v)));
+        },
+        cancelSliderEdit() {
+            this.editingSlider = false;
+        },
         onChoice(value: string) {
             // Option values are the saved values as text (what the old `v-model` selects held), so a
             // script that sets `select.value = "Manual"` still works (tools/parity/manual-ivs-check.ts).
