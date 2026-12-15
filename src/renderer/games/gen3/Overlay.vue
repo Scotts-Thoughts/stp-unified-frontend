@@ -324,7 +324,7 @@
                         </div>
                     </div>
                 </div>
-                <div v-else-if="(right_panel_mode == 'Automatic' || right_panel_mode == 'Trainers') && ((g3stateVariable == `Battle` || g3stateVariable == `To Battle`) && game.properties.battle.type.trainer.value == true)" key="4">
+                <div v-else-if="(right_panel_mode == 'Automatic' || right_panel_mode == 'Trainers') && ((g3stateVariable == `Battle` || g3stateVariable == `To Battle` || post_battle_hold) && game.properties.battle.type.trainer.value == true)" key="4">
                     <!-- The enemy team panel (core/overlay/EnemyTeamPanel.ts), laid out in enemyPanel.ts. -->
                     <enemy-team-panel :view="enemy_team_view" :layout="enemy_team_layout" :webcam="webcam_mode" :webcam-rows="enemy_row_art" :webcam-header="66"></enemy-team-panel>
                 </div>
@@ -344,7 +344,7 @@
                 </div>
             </transition>
             <transition name="fadeDelayed">
-                <div v-if="((g3stateVariable == `Battle` || g3stateVariable == `To Battle`) && g3trainerEnemySelector(this.opponent) == 1) && showSpecialTrainerGraphics == true && batt.type.trainer.value == true && !second_trainer && (right_panel_mode == 'Automatic' || right_panel_mode == 'Trainers')" style="position: absolute;" key="1">
+                <div v-if="((g3stateVariable == `Battle` || g3stateVariable == `To Battle` || post_battle_hold) && g3trainerEnemySelector(this.opponent) == 1) && showSpecialTrainerGraphics == true && batt.type.trainer.value == true && !second_trainer && (right_panel_mode == 'Automatic' || right_panel_mode == 'Trainers')" style="position: absolute;" key="1">
                     <img class="canvas" :src="specialTrainerGraphics()" :style="webcam_trainer_art_style">
                 </div>
             </transition>
@@ -477,6 +477,7 @@ import { speedColorClass, speedLabel, speedLabelOrder, speedOrder } from "~/core
 import { ENEMY_ROW_ART, enemyTeamLayout, enemyTeamView, previewTrainer, trainerPickerOptions, trainerPreviewView } from "./enemyPanel";
 import { isTwoTrainerBattle } from "../../core/logic/twoTrainerBattle";
 import { readRightPanelMode, rightPanelModeMixin } from "~/core/overlay/rightPanelMode";
+import { POST_BATTLE_HOLD_FRAMES } from "~/core/overlay/postBattleHold";
 import { steadyHeldItemMixin } from "~/core/overlay/steadyHeldItem";
 import { soloStyleCopyMixin } from "~/core/overlay/soloStyleCopyMixin";
 import { searchTrainers } from "~/core/logic/trainerPreview";
@@ -1784,6 +1785,10 @@ export default defineComponent({
             // "Show Wild Battles" on (decision 27; this used to rewrite the saved setting to "Wild" / "Battle Graphic").
             if (newProp == "To Battle" && (this.game.properties.battle.type.trainer.value == true || this.show_wild_battles == true)) {
                 this.clear_right_panel_override()
+            }
+            // Emerald's post-battle hold waits for the trainer's sprite; if that was missed, the battle's end ends it.
+            if (newProp == "Overworld" && this.postBattleHold.active) {
+                this.postBattleHold.end()
             }
         },
         hm_102_zigzagoon(newValue) {
@@ -7029,6 +7034,12 @@ export default defineComponent({
         //write to file at the end of a key battle
         // Player profiles (move-stats spec §4.4): re-filming and test runs aren't added.
         setProfileSkip(() => this.testRun == true || this.refilming_mode == true)
+        // Emerald's trainer sprite after a win: the trainer slides in, and the post-battle hold counts from here.
+        this.game.properties.screen?.enemy_sprite?.battlerSpriteIndex?.enemyL?.change(() => {
+            if (this.postBattleHold.active) {
+                this.postBattleHold.start(POST_BATTLE_HOLD_FRAMES.gen3EmeraldFromSprite)
+            }
+        })
         this.game.properties.battle.turnInfo.battleOutcome.change(async (prop) => {
             // console.log('Battle Outcome Changed')
             this.autosplitter_process()
@@ -7036,6 +7047,15 @@ export default defineComponent({
             // console.log('Autosplitter Attempted to Run by Battle Outcome Change')
             // console.log("Battle outcome: " + prop.value)
             if ((prop.value == "WON" || prop.value == 1) && this.game.properties.battle.type.trainer.value) {
+                // A won trainer battle: the enemy team stays up until the trainer is back on screen
+                // (core/overlay/postBattleHold.ts). Emerald's win can come before the EXP messages, so it waits for the
+                // trainer's sprite (below); FireRed's comes just before "Player defeated" and counts from here.
+                if (this.game.properties.screen?.enemy_sprite?.battlerSpriteIndex?.enemyL) {
+                    this.postBattleHold.wait()
+                }
+                else {
+                    this.postBattleHold.start(POST_BATTLE_HOLD_FRAMES.gen3FireRed)
+                }
                 // console.log('Starting log process')
                 let trainer = this.opponent
                 let id = this.opponentId

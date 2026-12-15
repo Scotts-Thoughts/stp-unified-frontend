@@ -7,6 +7,7 @@ import { installGen1MarkerHooks } from "~/games/gen1/markerHooks";
 import { applyManualStarterDvs, OAKS_LAB } from "~/games/gen1/starterDvs";
 import { boxRunExtras } from "~/core/box/startRun";
 import { RightPanelMode } from "~/stores/types/RightPanelMode.js";
+import { POST_BATTLE_HOLD_FRAMES } from "~/core/overlay/postBattleHold";
 import { onBattleEnded, setProfileSkip } from "~/core/profile/tracker";
 import { boxFinishedRun } from "~/core/box/party";
 
@@ -54,6 +55,8 @@ export function installGen1RunHooks(vm: any): void {
     vm.game.properties.meta.state.change((newProp, oldProp) => {
         PubSub.publish("@run/check_blackout", [newProp, oldProp]);
         if (newProp.value == "From Battle") onBattleEnded();
+        // Back in the overworld the post-battle hold is over, whatever is left of it (core/overlay/postBattleHold.ts).
+        if (newProp.value == "Overworld") vm.settings.endPostBattleHold();
         if (newProp.value == "To Battle" && vm.game.properties.battle.type.value == "Trainer") {
             vm.settings.clearRightPanelOverride();
             if (oldProp.value == "Overworld") {
@@ -111,6 +114,9 @@ export function installGen1RunHooks(vm: any): void {
         //Collect battle starting metrics
         vm.autosplitter_process()
         if (prop.value == "Disabled" && vm.game.properties.battle.type.value == "Trainer") {
+            // A won trainer battle: the enemy team stays up until the trainer is back on screen
+            // (core/overlay/postBattleHold.ts). A post-battle Splits waits for it.
+            vm.settings.startPostBattleHold(POST_BATTLE_HOLD_FRAMES.gen1);
             let trainer = vm.game.properties.battle.trainer.class.value
             let id = vm.game.properties.battle.trainer.number.value
             let unique = `${trainer}_${id}`

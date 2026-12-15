@@ -6,6 +6,7 @@ import { StatsPanelMode } from "./types/StatsPanelMode";
 import { RightPanelMode } from "./types/RightPanelMode";
 import { SplitsMode } from "./types/SplitsMode";
 import { readRightPanelMode } from "~/core/overlay/rightPanelMode";
+import { createPostBattleHold } from "~/core/overlay/postBattleHold";
 import { OverlayPopupSettings } from "./types/OverlayPopupSettings";
 import { BonksSettings } from "./types/BonksSettings";
 
@@ -23,6 +24,14 @@ export type GameEdition = "Yellow" | "Red" | "Blue";
 
 const SETTINGS_FILE = "overlay_settings.json";
 
+/**
+ * The post-battle hold (core/overlay/postBattleHold.ts): state of the run, not a setting, so it lives outside the
+ * saved state. A post-battle Splits asked for while it holds is put up when it ends.
+ */
+const postBattleHold = createPostBattleHold(() => {
+	useOverlaySettingsStore().visualization.right_panel.mode_override = RightPanelMode.splits;
+});
+
 export const useOverlaySettingsStore = defineStore('overlay_settings', {
 	state: () => defaultOverlaySettings(),
 	getters: {
@@ -39,6 +48,10 @@ export const useOverlaySettingsStore = defineStore('overlay_settings', {
 		right_panel_mode(state) {
 			return state.visualization.right_panel.mode_override
 				?? state.visualization.right_panel.mode;
+		},
+		/** After a won trainer battle the enemy team stays up while this is true (core/overlay/postBattleHold.ts). */
+		post_battle_hold(): boolean {
+			return postBattleHold.active;
 		},
 		/** Single letter prefix used in the names of the split files. */
 		gameLetter(state): "Y" | "R" | "B" {
@@ -72,10 +85,24 @@ export const useOverlaySettingsStore = defineStore('overlay_settings', {
 			this.$patch((state) => { Object.assign(state, merged); });
 		},
 		setRightPanelOverride(mode: RightPanelMode) {
+			// The post-battle Splits waits for the post-battle hold to end.
+			if (mode === RightPanelMode.splits && postBattleHold.active) {
+				postBattleHold.deferSplits();
+				return;
+			}
 			this.visualization.right_panel.mode_override = mode;
+		},
+		/** Holds the enemy team up for `frames` after a won trainer battle (core/overlay/postBattleHold.ts). */
+		startPostBattleHold(frames: number) {
+			postBattleHold.start(frames);
+		},
+		/** Ends the post-battle hold now (back in the overworld); a waiting post-battle Splits goes up. */
+		endPostBattleHold() {
+			if (postBattleHold.active) postBattleHold.end();
 		},
 		/** The operator's pick: it becomes the preference, and a post-battle Splits override gives way to it. */
 		setRightPanelMode(mode: RightPanelMode) {
+			postBattleHold.cancel();
 			this.visualization.right_panel.mode_override = null;
 			this.visualization.right_panel.mode = mode;
 		},
@@ -83,6 +110,7 @@ export const useOverlaySettingsStore = defineStore('overlay_settings', {
 			this.visualization.left_panel.stats.mode = mode;
 		},
 		clearRightPanelOverride() {
+			postBattleHold.cancel();
 			this.visualization.right_panel.mode_override = null;
 		},
 		/**

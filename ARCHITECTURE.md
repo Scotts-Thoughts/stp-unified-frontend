@@ -1189,6 +1189,19 @@ machine that built it.
 - **The battle-won handlers do several jobs in a row, with no error catching between them.** The split row, the
   post-battle panel, the Hall of Fame flag, the run end and the `finishes/` copy all run in order, so one thrown
   error silently skips everything after it (known-legacy-bugs.md #165).
+- **Post-battle hold** (`core/overlay/postBattleHold.ts`, 2026-12-13). After a won trainer battle the right panel
+  keeps the enemy team up until "Player defeated ...!" is complete and the trainer has slid back in, plus 4 frames,
+  so the end of every battle has a frame with a clean right panel to freeze on. Only then does it fade to the
+  post-battle Splits (`show_post_battle_splits()` waits for it) or back to the movepool. Each generation starts it
+  where it sees the win; the frame counts per game are in that file. Leaving the battle (overworld), the next
+  battle, or the operator picking a mode ends it.
+  - The counts were measured from replays: the moment the overlay reacts was found with `memlog.cjs`, and the
+    frames after it with `tools/frame-shots/` (screenshots, or per-frame screen changes, of a replay range). After
+    the text and the slide-in the screen stands still until the next message, which is what to look for.
+  - **Emerald's WON can come at "Foe fainted!", before the EXP messages**, which wait for the player, so a fixed
+    count from it is wrong; Emerald waits for the trainer's sprite id (`screen.enemy_sprite.battlerSpriteIndex.enemyL`)
+    instead. FireRed's WON comes right before "Player defeated", and its mapper reads that sprite at Emerald's
+    address (nothing changes there), so it counts from WON.
 - **gen1 repeated rival splits.** A rival fight can be seen where there is none (a replay had a phantom
   `RIVAL1` battle overlapping the Mt Moon Rocket after a reset, which logged a second "Rival1-Lab"). Comparisons
   keep the last split per trainer, so that overwrote the real Lab time. `games/gen1/hooks.ts` now skips a rival

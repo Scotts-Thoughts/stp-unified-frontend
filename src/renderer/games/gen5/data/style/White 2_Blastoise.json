@@ -3,5 +3,7 @@
   "pkmn_ability": "Torrent",
   "pkmnNature": "Hardy",
   "backgroundTexture": "Water",
-  "overlay_color": "#6890f0"
+  "overlay_color": "#6890f0",
+  "evolution": true,
+  "evolution_splits_label": ""
 }

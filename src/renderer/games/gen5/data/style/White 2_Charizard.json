@@ -3,5 +3,7 @@
   "pkmnNature": "Hardy",
   "backgroundTexture": "Fire",
   "overlay_color": "#f08030",
-  "selected_evolution_species": "Charizard"
+  "selected_evolution_species": "Charizard",
+  "evolution": true,
+  "evolution_splits_label": ""
 }

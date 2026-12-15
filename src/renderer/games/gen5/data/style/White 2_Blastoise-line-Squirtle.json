@@ -18,5 +18,6 @@
   "backgroundFlip": false,
   "use_custom_background": false,
   "backgroundXOffset": 0,
-  "backgroundSaturation": 100
+  "backgroundSaturation": 100,
+  "backgroundXFlip": false
 }

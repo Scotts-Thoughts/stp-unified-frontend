@@ -65,7 +65,7 @@
 				</div>
 			</div>
 		</div>		
-		<div v-else-if="(settings.right_panel_mode == 'Automatic' || settings.right_panel_mode == 'Trainers') && (meta.gameState == 'To Battle' || meta.gameState == 'Battle') && (battle_type == 'Trainer' || (battle_type == 'Wild' && settings.right_panel.wild_battles))" style="position: absolute;" key=1>
+		<div v-else-if="(settings.right_panel_mode == 'Automatic' || settings.right_panel_mode == 'Trainers') && (meta.gameState == 'To Battle' || meta.gameState == 'Battle' || (settings.post_battle_hold && battle_type == 'Trainer')) && (battle_type == 'Trainer' || (battle_type == 'Wild' && settings.right_panel.wild_battles))" style="position: absolute;" key=1>
 			<enemy_graphic v-if="(game_properties.battle.type as GameHookProperty).value == 'Trainer'" :enemy_pkmn_faint_types />
 			<wild_pokemon v-else-if="(game_properties.battle.type as GameHookProperty).value == 'Wild'"  :enemy_pkmn_faint_types />
 		</div>

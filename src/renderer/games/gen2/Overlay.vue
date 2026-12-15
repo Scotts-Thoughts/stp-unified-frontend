@@ -249,7 +249,7 @@
                         </div>
                     </div>
                 </div> 
-                <div v-else-if="(right_panel_mode == 'Automatic' || right_panel_mode == 'Trainers') && (battle_fade == true && battleGraphic == true && batt.mode.value == `Trainer`)" style="position: absolute;" key="4">
+                <div v-else-if="(right_panel_mode == 'Automatic' || right_panel_mode == 'Trainers') && ((battle_fade == true || post_battle_hold) && battleGraphic == true && batt.mode.value == `Trainer`)" style="position: absolute;" key="4">
                     <!-- The enemy team panel (core/overlay/EnemyTeamPanel.ts), laid out in enemyPanel.ts. -->
                     <enemy-team-panel :view="enemy_team_view" :layout="enemy_team_layout" :webcam="webcam_mode" :webcam-rows="enemy_row_art" :webcam-header="81"></enemy-team-panel>
                 </div>
@@ -268,7 +268,7 @@
                 </div>
             </transition>
             <transition name="fadeDelayed">
-                <div v-if="((right_panel_mode == 'Automatic' || right_panel_mode == 'Trainers') && battle_fade == true && g2trainerEnemySelector(batt.trainer.class.value) == 1) && battleGraphic == true && showSpecialTrainerGraphics == true" style="position: absolute;">
+                <div v-if="((right_panel_mode == 'Automatic' || right_panel_mode == 'Trainers') && (battle_fade == true || (post_battle_hold && batt.mode.value == `Trainer`)) && g2trainerEnemySelector(batt.trainer.class.value) == 1) && battleGraphic == true && showSpecialTrainerGraphics == true" style="position: absolute;">
                     <img class="canvas" :src="specialTrainerGraphics()" :style="webcam_trainer_art_style">
                 </div>
             </transition>
@@ -405,6 +405,7 @@ import { EnemyTeamPanel } from "~/core/overlay/EnemyTeamPanel";
 import { speedColorClass, speedLabel, speedLabelOrder, speedOrder } from "~/core/logic/speedLabel";
 import { ENEMY_ROW_ART, enemyTeamLayout, enemyTeamView, previewTrainer, trainerPickerOptions, trainerPreviewView, wildPreview } from "./enemyPanel";
 import { readRightPanelMode, rightPanelModeMixin } from "~/core/overlay/rightPanelMode";
+import { POST_BATTLE_HOLD_FRAMES } from "~/core/overlay/postBattleHold";
 import { steadyHeldItemMixin } from "~/core/overlay/steadyHeldItem";
 import { searchTrainers } from "~/core/logic/trainerPreview";
 import { splitDiffColor, splitsHead } from "~/core/overlay/splitsView";
@@ -1337,6 +1338,10 @@ export default defineComponent({
             // operator's pick stays).
             if (newValue == "To Battle" && this.right_panel_override != null && this.game.properties.battle.mode.value == "Trainer") {
                 this.clear_right_panel_override()
+            }
+            // Back in the overworld the post-battle hold is over, whatever is left of it (core/overlay/postBattleHold.ts).
+            if (newValue == "Overworld" && this.postBattleHold.active) {
+                this.postBattleHold.end()
             }
         },
     },
@@ -5421,6 +5426,9 @@ export default defineComponent({
             autosplitter_process()
             if (prop.value == "Disabled") onBattleEnded()
             if (prop.value == "Disabled" && this.game.properties.battle.mode.value == "Trainer") {
+                // A won trainer battle: the enemy team stays up until the trainer is back on screen
+                // (core/overlay/postBattleHold.ts). A post-battle Splits waits for it.
+                this.postBattleHold.start(POST_BATTLE_HOLD_FRAMES.gen2)
                 let trainer = this.game.properties.battle.trainer.class.value
                 let gameName = this.game_selection == 'Crystal' ? 'C' : 'GS' // Used for split data
                 let gameName_Path = this.game_selection == 'Crystal' ? 'Crystal' : 'Gold & Silver' // Used for split data

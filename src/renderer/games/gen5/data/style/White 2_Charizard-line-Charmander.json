@@ -1,9 +1,9 @@
 {
   "imageFlip": true,
   "imageScale": "0.58",
-  "imageYOffset": "-99",
-  "imageXOffset": "14",
-  "overlay_color": "#e5a77b",
+  "imageYOffset": -97,
+  "imageXOffset": 32,
+  "overlay_color": "#e6a87c",
   "ui_saturation": "1.8",
   "backgroundScale": "186",
   "backgroundYOffset": "-116",
@@ -18,5 +18,6 @@
   "backgroundFlip": false,
   "use_custom_background": false,
   "backgroundXOffset": 0,
-  "backgroundSaturation": 100
+  "backgroundSaturation": 100,
+  "backgroundXFlip": false
 }

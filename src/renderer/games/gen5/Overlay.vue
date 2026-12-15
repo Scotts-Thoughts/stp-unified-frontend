@@ -234,7 +234,7 @@
                 <!-- Enemy Team Display -->
                 <!-- Decision 27: only Automatic and Trainers show it (Movepool and Splits keep their panel). It follows the
                      setting, not a post-battle Splits, which waits for enemy_graphic to end, as before. -->
-                <div v-else-if="enemy_graphic == true && battlePokemonCrop != false && (right_ui == 'Automatic' || right_ui == 'Trainers')" style="position: absolute;" key="1">
+                <div v-else-if="(enemy_graphic == true || post_battle_hold) && battlePokemonCrop != false && (right_ui == 'Automatic' || right_ui == 'Trainers')" style="position: absolute;" key="1">
                     <!-- The enemy team panel (core/overlay/EnemyTeamPanel.ts), laid out in enemyPanel.ts. -->
                     <enemy-team-panel :view="enemy_team_view" :layout="enemy_team_layout" :webcam="right_panel_shortened" :webcam-rows="enemy_row_art" :webcam-header="66"></enemy-team-panel>
                 </div>
@@ -372,6 +372,7 @@ import { speedColorClass, speedLabel, speedLabelOrder } from "~/core/logic/speed
 import { ENEMY_ROW_ART, enemyTeamLayout, enemyTeamView, previewTrainer, trainerPickerOptions, trainerPreviewView, wildPreview } from "./enemyPanel";
 import { isTwoTrainerBattle, secondTeamRows } from "../../core/logic/twoTrainerBattle";
 import { readRightPanelMode, rightPanelModeMixin } from "~/core/overlay/rightPanelMode";
+import { POST_BATTLE_HOLD_FRAMES } from "~/core/overlay/postBattleHold";
 import { steadyHeldItemMixin } from "~/core/overlay/steadyHeldItem";
 import { soloStyleCopyMixin } from "~/core/overlay/soloStyleCopyMixin";
 import { leadEvolutionMixin } from "~/core/overlay/leadEvolutionMixin";
@@ -8033,6 +8034,10 @@ export default defineComponent({
             // A Rare Candy evolution happens outside battle; any state change re-checks the lead.
             this.checkLeadEvolution();
             if (newProp.value == 'From Battle') onBattleEnded()
+            // Back in the overworld the post-battle hold is over, whatever is left of it (core/overlay/postBattleHold.ts).
+            if (newProp.value == "Overworld" && this.postBattleHold.active) {
+                this.postBattleHold.end()
+            }
             if (newProp.value == "From Battle" && oldProp.value == "Battle") {
                 this.update_buffer_moves()
             }
@@ -8052,6 +8057,9 @@ export default defineComponent({
                 let gameName = this.game?.properties?.meta?.game_name?.value || this.selected_game
                 let game_name = gameName
                 if (trainer == 'Pokemon Trainer -' || trainer == null || trainer == undefined || trainer == '--') { return }
+                // A trainer battle ended: the enemy team stays up until the trainer is back on screen
+                // (core/overlay/postBattleHold.ts). A post-battle Splits waits for it.
+                this.postBattleHold.start(POST_BATTLE_HOLD_FRAMES.gen5)
                 // Get the split file name (either "FullyEvolved-line" or "Species")
                 const splitFileName = this.getSplitFileName();
                 

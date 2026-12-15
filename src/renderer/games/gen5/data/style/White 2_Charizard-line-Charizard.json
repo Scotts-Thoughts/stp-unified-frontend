@@ -1,0 +1,23 @@
+{
+  "overlay_color": "#e6a87c",
+  "ui_saturation": "1.8",
+  "imageXOffset": -5,
+  "imageYOffset": -5,
+  "imageScale": 1.13,
+  "imageFlip": true,
+  "imageSat": 100,
+  "imageRotation": 0,
+  "backgroundTexture": "Fire",
+  "backgroundBlur": "2",
+  "backgroundHue": 0,
+  "backgroundScale": "186",
+  "backgroundUrl": "",
+  "backgroundFlip": false,
+  "backgroundXFlip": false,
+  "use_custom_background": false,
+  "backgroundXOffset": 0,
+  "backgroundYOffset": "-116",
+  "backgroundBrightness": "73",
+  "backgroundContrast": "112",
+  "backgroundSaturation": 100
+}

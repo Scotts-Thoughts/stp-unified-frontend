@@ -9,6 +9,10 @@ import { GEN3_NE_READS, GEN3_NE_WRITES } from "./ne-paths";
  * lifted component still does, this is only what the shell detects on). Identity
  * profile: gen3's vocabulary is the ST family's, so every canonical key is the mapper
  * path; the FRLG profile shares the table and skips the paths its mapper lacks.
+ *
+ * Emerald also reads the enemy's sprite id (`gBattlerSpriteIds[1]`): its change after a won trainer battle is the
+ * trainer sliding back in, which ends the post-battle hold (`core/overlay/postBattleHold.ts`). The FRLG mapper
+ * has the same path at Emerald's address, where nothing changes, so FireRed's profile leaves it out.
  */
 export const emeraldNe: MapperProfile = {
     id: "gen3/emerald-ne",
@@ -18,6 +22,6 @@ export const emeraldNe: MapperProfile = {
         /^ST\/gen3\/pokemon_emerald_deprecated_ne_new\.xml$/,
     ],
     identity: { source: "mapperMeta", path: "gameName", values: ["STP Pokemon Emerald", "Pokemon Emerald - Deprecated Mapper"] },
-    reads: identityReads(GEN3_NE_READS),
+    reads: identityReads([...GEN3_NE_READS, "screen.enemy_sprite.battlerSpriteIndex.enemyL"]),
     writes: identityWrites(GEN3_NE_WRITES),
 };

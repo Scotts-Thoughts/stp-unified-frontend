@@ -15,5 +15,6 @@
   "backgroundHue": "307",
   "backgroundSaturation": "87",
   "backgroundBlur": "1",
-  "ui_saturation": "1.9"
+  "ui_saturation": "1.9",
+  "evolution": false
 }

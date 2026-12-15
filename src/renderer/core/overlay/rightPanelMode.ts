@@ -14,6 +14,8 @@
  * gen1 holds the model in `stores/useOverlaySettingsStore.ts`; gens 2-5 use `rightPanelModeMixin`.
  */
 
+import { createPostBattleHold } from "./postBattleHold";
+
 export const RIGHT_PANEL_MODES = ["Automatic", "Movepool", "Splits", "Trainers"] as const;
 export type RightPanelModeName = typeof RIGHT_PANEL_MODES[number];
 
@@ -40,29 +42,48 @@ export function showsBattle(mode: unknown): boolean {
  * - `set_right_panel(value)`: the operator's pick (settings panel, shortcut, `/set-right-panel`): the mapped value
  *   becomes the preference and a post-battle Splits gives way, as the old apps' overwrite did.
  * - `show_post_battle_splits()` / `clear_right_panel_override()`: the post-battle switch and its end.
+ * - `post_battle_hold` (`core/overlay/postBattleHold.ts`): after a won trainer battle the enemy team stays up until
+ *   the trainer is back on screen; the overlay keeps its battle panel up while it is true, and a post-battle Splits
+ *   asked for meanwhile waits for it. The generation starts it (`postBattleHold.start(frames)`) where it sees the win.
  */
 export function rightPanelModeMixin(key: "right_panel" | "right_ui") {
     return {
         data() {
             return { right_panel_override: null as RightPanelModeName | null };
         },
+        created(this: any) {
+            // Not in data(): the hold keeps its own reactive state, and its timer must not be made reactive.
+            this.postBattleHold = createPostBattleHold(() => { this.right_panel_override = "Splits"; });
+        },
+        beforeUnmount(this: any) {
+            this.postBattleHold.cancel();
+        },
         computed: {
             right_panel_mode(this: any): string {
                 return this.right_panel_override ?? this[key];
+            },
+            post_battle_hold(this: any): boolean {
+                return this.postBattleHold.active;
             },
         },
         methods: {
             set_right_panel(this: any, value: unknown): RightPanelModeName {
                 const { mode, wild } = readRightPanelMode(value);
                 if (wild) this.show_wild_battles = true;
+                this.postBattleHold.cancel();
                 this.right_panel_override = null;
                 this[key] = mode;
                 return mode;
             },
             show_post_battle_splits(this: any) {
+                if (this.postBattleHold.active) {
+                    this.postBattleHold.deferSplits();
+                    return;
+                }
                 this.right_panel_override = "Splits";
             },
             clear_right_panel_override(this: any) {
+                this.postBattleHold.cancel();
                 this.right_panel_override = null;
             },
         },

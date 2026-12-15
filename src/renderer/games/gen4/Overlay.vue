@@ -210,7 +210,7 @@
                 <!-- Enemy Team Display -->
                 <!-- Decision 27: only Automatic and Trainers show it (Movepool and Splits keep their panel). It follows the
                      setting, not a post-battle Splits, so a gym leader's team stays up until enemy_graphic ends, as before. -->
-                <div v-else-if="enemy_graphic == true && (right_ui == 'Automatic' || right_ui == 'Trainers')" style="position: absolute;" key="1">
+                <div v-else-if="(enemy_graphic == true || post_battle_hold) && (right_ui == 'Automatic' || right_ui == 'Trainers')" style="position: absolute;" key="1">
                     <!-- The enemy team panel (core/overlay/EnemyTeamPanel.ts), laid out in enemyPanel.ts. -->
                     <enemy-team-panel :view="enemy_team_view" :layout="enemy_team_layout" :webcam="right_panel_shortened" :webcam-rows="enemy_row_art" :webcam-header="66"></enemy-team-panel>
                 </div>
@@ -413,6 +413,7 @@ import { speedColorClass, speedLabel, speedLabelOrder } from "~/core/logic/speed
 import { ENEMY_ROW_ART, enemyTeamLayout, enemyTeamView, previewTrainer, trainerPickerOptions, trainerPreviewView, wildPreview } from "./enemyPanel";
 import { isTwoTrainerBattle, secondTeamRows } from "../../core/logic/twoTrainerBattle";
 import { readRightPanelMode, rightPanelModeMixin } from "~/core/overlay/rightPanelMode";
+import { POST_BATTLE_HOLD_FRAMES } from "~/core/overlay/postBattleHold";
 import { steadyHeldItemMixin } from "~/core/overlay/steadyHeldItem";
 import { soloStyleCopyMixin } from "~/core/overlay/soloStyleCopyMixin";
 import { leadEvolutionMixin } from "~/core/overlay/leadEvolutionMixin";
@@ -8123,12 +8124,20 @@ export default defineComponent({
         this.game.properties.meta.state.change(async (newProp, oldProp) => {
             // console.log(`State Changed to "${newProp.value}"`)
             if (newProp.value == 'From Battle') onBattleEnded()
+            // Back in the overworld the post-battle hold is over, whatever is left of it (core/overlay/postBattleHold.ts).
+            if (newProp.value == "Overworld" && this.postBattleHold.active) {
+                this.postBattleHold.end()
+            }
             // The post-battle Splits ends when the next battle starts (decision 27: only the override; this used to
             // reset the setting itself to Automatic).
             if (newProp.value == "Battle") {
                 this.clear_right_panel_override()
             }
             if (newProp.value != 'From Battle' || this.game.properties.battle.player.team[0].stats.hp.value == 0) { return }
+            // A won trainer battle: the enemy team stays up until the trainer is back on screen (core/overlay/postBattleHold.ts).
+            if (this.game.properties.battle.opponent.id.value != 0) {
+                this.postBattleHold.start(POST_BATTLE_HOLD_FRAMES.gen4)
+            }
             autosplitter_process()
             console.log('Autosplitter Attempted to Run')
             if (newProp.value == 'From Battle') {
